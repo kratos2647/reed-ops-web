@@ -849,14 +849,26 @@
 
     let totalDelCod = 0;
     let totalDelCount = 0;
+    let totalPaidParcelCod = 0;
+    let totalUnpaidParcelCod = 0;
     const delCodByCourier = {};
+    const paidParcelCodByCourier = {};
+    const unpaidParcelCodByCourier = {};
     (parcels || []).forEach((p) => {
       if (p.status === 'Delivered') {
         const amt = Number(p.codAmount) || 0;
         const c = String(p.courier || 'Other');
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         totalDelCod += amt;
         totalDelCount++;
         delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
+        if (hasChq) {
+          totalPaidParcelCod += amt;
+          paidParcelCodByCourier[c] = (paidParcelCodByCourier[c] || 0) + amt;
+        } else {
+          totalUnpaidParcelCod += amt;
+          unpaidParcelCodByCourier[c] = (unpaidParcelCodByCourier[c] || 0) + amt;
+        }
       }
     });
 
@@ -878,9 +890,17 @@
       settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
     });
 
-    const traxOwes = Math.max(0, (delCodByCourier.Trax || 0) - (settledGrossByCourier.Trax || 0));
-    const lcsOwes = Math.max(0, (delCodByCourier.Leopards || 0) - (settledGrossByCourier.Leopards || 0));
-    const totalOwes = Math.max(0, totalDelCod - totalSettledGross);
+    const calcOwes = (c) => {
+      if ((paidParcelCodByCourier[c] || 0) > 0) return unpaidParcelCodByCourier[c] || 0;
+      return Math.max(0, (delCodByCourier[c] || 0) - (settledGrossByCourier[c] || 0));
+    };
+    const traxOwes = calcOwes('Trax');
+    const lcsOwes = calcOwes('Leopards');
+    const totalOwes =
+      totalPaidParcelCod > 0
+        ? totalUnpaidParcelCod
+        : Math.max(0, totalDelCod - totalSettledGross);
+    const effectiveSettledGross = Math.max(totalSettledGross, totalPaidParcelCod);
     const dedPct = totalSettledGross > 0 ? ((totalDeductions / totalSettledGross) * 100).toFixed(1) : '0.0';
 
     if ($('stl-gross-delivered')) $('stl-gross-delivered').textContent = fmt(totalDelCod);
@@ -888,7 +908,7 @@
     if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
     if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
-    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(totalSettledGross)}`;
+    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(effectiveSettledGross)}`;
     if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
     if ($('stl-deduction-breakdown')) {
       $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
