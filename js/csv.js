@@ -659,25 +659,38 @@
     return { ok: true, count: filtered.length, filename };
   }
 
-  function parseAndImportChequeCSV(csvText, fallbackCourier) {
+  function parseAndImportChequeCSV(csvText, fallbackCourier, options) {
+    const opts = options || {};
+    const onlyAddedParcels = opts.onlyAddedParcels !== false;
     const matrix = parseCSVText(csvText);
     if (!matrix || matrix.length < 2) {
       return { ok: false, error: 'CSV file is empty or has no data rows.' };
     }
     const headers = matrix[0].map((h) => String(h || '').trim().toLowerCase());
     const findCol = (regex) => headers.findIndex((h) => regex.test(h));
+    const findAllCols = (regex) => {
+      const out = [];
+      headers.forEach((h, i) => { if (regex.test(h)) out.push(i); });
+      return out;
+    };
 
-    const idxRef = findCol(/cheque|check|cpr|invoice|payout|voucher|ref/);
-    const idxDate = findCol(/cheque.*date|payment.*date|invoice.*date|settled.*date|date/);
+    const idxCn = findCol(/tracking|cn\s*no|cn\s*#|consignment|packet\s*no/);
+    const idxCheque = findCol(/cheque\s*no|check\s*no|cpr\s*no/);
+    const idxInvoice = findCol(/invoice\s*no|payout|voucher|ref/);
+    const idxDate = findCol(/cheque.*date|payment.*date|invoice.*date|settled.*date|^date$/);
+    const idxPeriod = findCol(/^period$|date\s*range/);
+    const idxPayStatus = findCol(/payment.*status|^status$/);
     const idxCourier = findCol(/^courier$|company|service/);
-    const idxGross = findCol(/cod.*amount|collect.*amount|gross|original.*cod|parcel.*amount|^amount$/);
-    const idxShip = findCol(/delivery.*charge|shipping|service.*charge|freight|weight.*charge|fuel|handling/);
-    const idxTax = findCol(/\bgst\b|sales.*tax|\bwht\b|withholding|income.*tax|\btax\b/);
-    const idxRto = findCol(/rto|return.*charge|deduction|penalty|other.*charge|adjustment/);
-    const idxNet = findCol(/net.*payable|net.*amount|net.*received|payable|settled.*amount|paid.*amount/);
+    const idxBank = findCol(/bank/);
+    const idxCodCount = findCol(/cod\s*parcels/);
+    const idxGross = findCol(/total\s*cod\s*amount|cod.*amount|collect.*amount|original.*cod|parcel.*amount|^amount$/);
+    const idxShip = findCol(/total\s*billed\s*charges|billed\s*charges|delivery.*charge|shipping|service.*charge|freight|weight.*charge|fuel|handling/);
+    const idxTaxCols = findAllCols(/wht\.?it|wht\.?st|\bgst\b|sales.*tax|\bwht\b|withholding|income.*tax|\btax\b/);
+    const idxRtoCols = findAllCols(/rto|return.*charge|adjustments?\s*\/?\s*deductions?|misc\s*deductions?|insurance|penalty|other.*charge/);
+    const idxNet = findCol(/net\s*cheque\s*amount|net.*payable|net.*amount|net.*received|settled.*amount|paid.*amount/);
 
     if (idxGross < 0 && idxNet < 0) {
-      return { ok: false, error: 'Could not find COD Amount or Net Payable columns in this CSV.' };
+      return { ok: false, error: 'Could not find Total COD Amount or Net Cheque Amount columns in this CSV.' };
     }
 
     const num = (v) => {
@@ -685,39 +698,104 @@
       return isNaN(n) ? 0 : n;
     };
 
+    const parseAnyDate = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+      if (dmy) {
+        const dd = dmy[1].padStart(2, '0');
+        const mm = dmy[2].padStart(2, '0');
+        const yy = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
+        return `${yy}-${mm}-${dd}`;
+      }
+      return '';
+    };
+
+    const parsePeriodBounds = (raw) => {
+      const matches = String(raw || '').match(/\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}-\d{2}-\d{2}/g);
+      if (!matches || !matches.length) return { from: '', to: '' };
+      return {
+        from: parseAnyDate(matches[0]),
+        to: parseAnyDate(matches[matches.length - 1])
+      };
+    };
+
+    // Build set of added CNs & earliest parcel date in app so only added parcels' money is counted
+    const appParcels = App.Storage ? App.Storage.getParcels() : [];
+    const addedCnSet = new Set(appParcels.map((p) => App.Couriers.normalizeTracking(p.trackingNumber)));
+    let minParcelDate = '';
+    appParcels.forEach((p) => {
+      const d = parseAnyDate(p.dispatchDate);
+      if (d && (!minParcelDate || d < minParcelDate)) minParcelDate = d;
+    });
+
     const fullHeaderStr = headers.join(' ');
     const detectedCourier =
       fallbackCourier ||
-      (/leopard|lcs|cpr|packet/.test(fullHeaderStr) ? 'Leopards' : /trax|sonic/.test(fullHeaderStr) ? 'Trax' : 'Trax');
+      (/leopard|lcs|cpr|packet|ibfs|faysal/.test(fullHeaderStr) ? 'Leopards' : /trax|sonic/.test(fullHeaderStr) ? 'Trax' : 'Leopards');
 
     const groups = {};
     let rowCount = 0;
+    let skippedOutside = 0;
     for (let r = 1; r < matrix.length; r++) {
       const row = matrix[r];
       if (!row || row.every((c) => !String(c || '').trim())) continue;
-      const gross = idxGross >= 0 ? num(row[idxGross]) : 0;
-      const netRaw = idxNet >= 0 ? num(row[idxNet]) : 0;
-      const ship = idxShip >= 0 ? num(row[idxShip]) : 0;
-      const tax = idxTax >= 0 ? num(row[idxTax]) : 0;
-      const rto = idxRto >= 0 ? num(row[idxRto]) : 0;
+
+      // If CSV is parcel-level (has CN column) and onlyAddedParcels is on, skip CNs not in our app!
+      if (onlyAddedParcels && idxCn >= 0 && addedCnSet.size > 0) {
+        const cn = App.Couriers.normalizeTracking(row[idxCn]);
+        if (cn && !addedCnSet.has(cn)) {
+          skippedOutside++;
+          continue;
+        }
+      }
+
+      const gross = idxGross >= 0 ? Math.abs(num(row[idxGross])) : 0;
+      const netRaw = idxNet >= 0 ? Math.abs(num(row[idxNet])) : 0;
+      const ship = idxShip >= 0 ? Math.abs(num(row[idxShip])) : 0;
+      const tax = idxTaxCols.reduce((sum, idx) => sum + Math.abs(num(row[idx])), 0);
+      const rto = idxRtoCols.reduce((sum, idx) => sum + Math.abs(num(row[idx])), 0);
       if (gross <= 0 && netRaw <= 0 && ship <= 0 && tax <= 0) continue;
+
+      const dateStr = (idxDate >= 0 ? parseAnyDate(row[idxDate]) : '') || App.Aging.getTodayISO();
+      const period = idxPeriod >= 0 ? parsePeriodBounds(row[idxPeriod]) : { from: '', to: '' };
+      const payStatus = idxPayStatus >= 0 ? String(row[idxPayStatus] || '').trim().toLowerCase() : 'paid';
+
+      // If summary cheque CSV (no CN column) & onlyAddedParcels is on, skip cheques completely older than our earliest added parcel
+      if (onlyAddedParcels && idxCn < 0 && minParcelDate) {
+        const refEndDate = period.to || dateStr;
+        if (refEndDate && refEndDate < minParcelDate) {
+          skippedOutside++;
+          continue;
+        }
+      }
 
       rowCount++;
       const courier = idxCourier >= 0 && row[idxCourier] ? String(row[idxCourier]).trim() : detectedCourier;
-      const dateStr = idxDate >= 0 && row[idxDate] ? String(row[idxDate]).trim().slice(0, 10) : App.Aging.getTodayISO();
-      const ref = idxRef >= 0 && row[idxRef] ? String(row[idxRef]).trim() : `CSV-${courier.slice(0, 3).toUpperCase()}-${dateStr}`;
+      const chqVal = idxCheque >= 0 ? String(row[idxCheque] || '').trim() : '';
+      const invVal = idxInvoice >= 0 ? String(row[idxInvoice] || '').trim() : '';
+      const ref = chqVal || invVal || `CSV-${courier.slice(0, 3).toUpperCase()}-${dateStr}`;
+      const bank = idxBank >= 0 ? String(row[idxBank] || '').trim() : '';
+      const codParcels = idxCodCount >= 0 ? Math.round(num(row[idxCodCount])) : 0;
+      const periodTxt = idxPeriod >= 0 ? String(row[idxPeriod] || '').trim() : '';
+
       const key = `${courier.toLowerCase()}|${ref.toLowerCase()}`;
       if (!groups[key]) {
         groups[key] = {
           courier,
           refNumber: ref,
-          date: /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : App.Aging.getTodayISO(),
+          date: dateStr,
+          paymentStatus: payStatus || 'paid',
+          periodFrom: period.from,
+          periodTo: period.to,
           grossCod: 0,
           shippingFee: 0,
           taxDeducted: 0,
           rtoOtherDeduction: 0,
           netReceived: 0,
-          rows: 0
+          rows: 0,
+          metaParts: [payStatus ? payStatus.toUpperCase() : '', bank, codParcels ? `${codParcels} COD` : '', periodTxt].filter(Boolean)
         };
       }
       const g = groups[key];
@@ -732,7 +810,14 @@
     }
 
     const list = Object.values(groups);
-    if (!list.length) return { ok: false, error: 'No valid cheque/settlement rows found in CSV.' };
+    if (!list.length) {
+      return {
+        ok: false,
+        error: skippedOutside > 0
+          ? `All ${skippedOutside} cheque rows were outside your added parcels' dates/CNs.`
+          : 'No valid cheque/settlement rows found in CSV.'
+      };
+    }
     list.forEach((g) => {
       App.Storage.upsertSettlementByRef({
         courier: g.courier,
@@ -743,10 +828,10 @@
         taxDeducted: g.taxDeducted,
         rtoOtherDeduction: g.rtoOtherDeduction,
         netReceived: g.netReceived,
-        notes: `Imported from Cheque CSV (${g.rows} rows)`
+        notes: g.metaParts.length ? g.metaParts.join(' • ') : `Imported Cheque CSV (${g.rows} rows)`
       });
     });
-    return { ok: true, cheques: list.length, rows: rowCount };
+    return { ok: true, cheques: list.length, rows: rowCount, skippedOutside };
   }
 
   function exportSettlementsCSV(settlements) {

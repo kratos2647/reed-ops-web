@@ -637,6 +637,13 @@
       const syncedNowISO = new Date().toISOString();
 
       if (needsRemotePush) {
+        // Slim trackingHistory to latest 4 checkpoints per parcel so mobile 4G sync stays fast & reliable even with 2,000+ parcels
+        const compactParcels = mergedParcels.map((p) => {
+          if (p && Array.isArray(p.trackingHistory) && p.trackingHistory.length > 4) {
+            return Object.assign({}, p, { trackingHistory: p.trackingHistory.slice(0, 4) });
+          }
+          return p;
+        });
         const pushPayload = {
           app: 'MM-VIRSA-Ops',
           token: String(cfg.secretToken || '').trim(),
@@ -646,7 +653,7 @@
           deletedIds: mergedDeleted,
           settlements: mergedSettlements,
           sharedSettings: mergedShared,
-          parcels: mergedParcels
+          parcels: compactParcels
         };
 
         if (cfg.provider === 'supabase') {

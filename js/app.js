@@ -2617,10 +2617,11 @@
         try {
           const text = await file.text();
           const fallback = $('stl-courier') ? $('stl-courier').value : '';
-          const res = App.CSV.parseAndImportChequeCSV(text, fallback);
+          const res = App.CSV.parseAndImportChequeCSV(text, fallback, { onlyAddedParcels: true });
           if (!res.ok) return toast(res.error || 'Could not import cheque CSV.', 'warning');
           renderAll();
-          toast(`Imported ${res.cheques} cheque(s) from ${res.rows} rows!`, 'success');
+          const skipNote = res.skippedOutside ? ` (${res.skippedOutside} older/non-app rows skipped)` : '';
+          toast(`Imported ${res.cheques} cheque(s) from ${res.rows} rows${skipNote}!`, 'success');
         } catch (err) {
           toast(`Import error: ${err.message || err}`, 'error');
         }
