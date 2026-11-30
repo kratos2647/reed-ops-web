@@ -31,7 +31,14 @@
   const TRAX_NUMERIC_REGEX = /^\d{11,16}$/;
 
   function normalizeTracking(raw) {
-    return String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    let s = String(raw || '').trim().toUpperCase();
+    if (!s) return '';
+    // Leopards / courier QR codes often contain "CN,OrderID,COD" (e.g. FS7549623375,1089,1990.00)
+    if (/[,;|\r\n]/.test(s)) {
+      const first = s.split(/[,;|\r\n]+/).map((p) => p.trim()).find(Boolean);
+      if (first) s = first;
+    }
+    return s.replace(/\s+/g, '');
   }
 
   function getCouriers(customCouriers) {

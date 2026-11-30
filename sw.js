@@ -2,7 +2,7 @@
  * MM VIRSA Ops — Service Worker (PWA + Android APK Offline Shell)
  * Caches static UI assets for instant mobile startup while keeping API/Sync live.
  */
-const CACHE_NAME = 'reed-ops-v51';
+const CACHE_NAME = 'reed-ops-v52';
 const APP_SHELL = [
   './',
   './index.html',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone();

@@ -464,6 +464,7 @@
       if (pendingShipper.length > 0) {
         shipperBar.style.display = 'flex';
         if ($('shipper-returns-count')) $('shipper-returns-count').textContent = pendingShipper.length;
+        if ($('shipper-returns-view-cnt')) $('shipper-returns-view-cnt').textContent = pendingShipper.length;
         if ($('shipper-returns-btn-cnt')) $('shipper-returns-btn-cnt').textContent = pendingShipper.length;
       } else {
         shipperBar.style.display = 'none';
@@ -578,6 +579,11 @@
       if (status === 'warning5' && ev.tier !== 'warning5') return false;
       if (status === 'critical10' && ev.tier !== 'critical10') return false;
       if (status === 'rto' && ev.tier !== 'rto') return false;
+      if (status === 'shipper_unscanned') {
+        if (p.status !== 'Return In Transit') return false;
+        const raw = `${p.courierStatus || ''} ${p.liveCheckpoint || ''}`.toLowerCase();
+        if (!/delivered\s+to\s+shipper|returned\s+to\s+shipper|replacement\s*-\s*delivered\s+to\s+shipper/.test(raw)) return false;
+      }
       if (status === 'delivered' && ev.tier !== 'delivered') return false;
       if (status === 'returned' && ev.tier !== 'returned') return false;
       if (q) {
@@ -1840,7 +1846,20 @@
     });
 
     if ($('btn-view-shipper-returns')) {
-      $('btn-view-shipper-returns').addEventListener('click', () => setStatusTab('rto'));
+      $('btn-view-shipper-returns').addEventListener('click', () => {
+        if (ui.statusTab === 'shipper_unscanned') {
+          setStatusTab('all');
+          return;
+        }
+        // Clear date/courier/search filters so ALL unscanned Delivered-to-Shipper parcels are visible immediately
+        if ($('filter-search')) $('filter-search').value = '';
+        if ($('filter-courier')) $('filter-courier').value = 'All';
+        if ($('filter-date-from')) $('filter-date-from').value = '';
+        if ($('filter-date-to')) $('filter-date-to').value = '';
+        ui.dateFrom = '';
+        ui.dateTo = '';
+        setStatusTab('shipper_unscanned');
+      });
     }
     if ($('btn-confirm-shipper-returns')) {
       $('btn-confirm-shipper-returns').addEventListener('click', () => {
