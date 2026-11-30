@@ -913,6 +913,73 @@
         `Cheque Issued: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Unpaid Delivered: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
     }
 
+    const ppTbody = $('parcel-payouts-tbody');
+    if (ppTbody) {
+      const stFilter = $('pp-filter-status') ? $('pp-filter-status').value : 'paid';
+      const crFilter = $('pp-filter-courier') ? $('pp-filter-courier').value : 'All';
+      const qFilter = ($('pp-filter-search') ? $('pp-filter-search').value : '').trim().toLowerCase();
+
+      const filteredPP = (parcels || []).filter((p) => {
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        if (stFilter === 'paid' && !hasChq) return false;
+        if (stFilter === 'unpaid' && (p.status !== 'Delivered' || hasChq)) return false;
+        if (stFilter === 'all' && p.status !== 'Delivered' && !hasChq) return false;
+        if (crFilter !== 'All' && String(p.courier || '').toLowerCase() !== crFilter.toLowerCase()) return false;
+        if (qFilter) {
+          const hay = `${p.trackingNumber || ''} ${p.orderId || ''} ${p.customerName || ''} ${p.destinationCity || ''} ${p.chequeNo || ''} ${p.courier || ''}`.toLowerCase();
+          if (!hay.includes(qFilter)) return false;
+        }
+        return true;
+      });
+
+      const sumCod = filteredPP.reduce((acc, p) => acc + (Number(p.codAmount) || 0), 0);
+      if ($('pp-count-badge')) {
+        $('pp-count-badge').textContent = `${filteredPP.length} parcels • ${fmt(sumCod)}`;
+      }
+      if (!filteredPP.length) {
+        ppTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">${
+          stFilter === 'paid'
+            ? 'Abhi koi paid parcel mark nahi hai. Desktop app par "Fetch Cheques (API)" chalayein ya Parcel-Level Cheque CSV import karein.'
+            : 'Is filter mein koi parcel nahi mila.'
+        }</td></tr>`;
+      } else {
+        const showRows = filteredPP.slice(0, 300);
+        ppTbody.innerHTML =
+          showRows
+            .map((p) => {
+              const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+              const isProc = /process/i.test(String(p.paymentStatus || ''));
+              const badge = hasChq
+                ? isProc
+                  ? `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e;">Processing</span>`
+                  : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--green-bg); color:var(--green-text);">Paid</span>`
+                : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fff7ed; color:#c2410c;">Unpaid</span>`;
+              const ord = p.orderId ? (String(p.orderId).startsWith('#') ? p.orderId : `#${p.orderId}`) : '';
+              return `
+                <tr>
+                  <td>
+                    <div class="mono" style="font-weight:700; font-size:12px;">${esc(p.trackingNumber)}</div>
+                    ${ord ? `<div style="font-size:11px; color:var(--text-muted);">${esc(ord)}</div>` : ''}
+                  </td>
+                  <td><strong>${esc(p.courier || '—')}</strong></td>
+                  <td style="font-size:12px;">${esc(p.customerName || p.destinationCity || '—')}</td>
+                  <td class="mono" style="font-weight:700;">${fmt(p.codAmount)}</td>
+                  <td>${badge}</td>
+                  <td class="mono" style="font-size:11.5px;">${esc(p.chequeNo || '—')}</td>
+                  <td class="mono" style="font-size:11.5px; color:var(--text-muted);">${esc(p.chequeDate || p.dispatchDate || '—')}</td>
+                  <td>
+                    <button type="button" class="btn btn-sm" data-toggle-parcel-paid="${esc(p.id)}" data-currently-paid="${hasChq ? '1' : '0'}" style="font-size:11px; padding:3px 8px;">${hasChq ? 'Unmark' : 'Mark Paid'}</button>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('') +
+          (filteredPP.length > 300
+            ? `<tr><td colspan="8" style="text-align:center; padding:10px; font-size:11.5px; color:var(--text-muted);">Showing first 300 of ${filteredPP.length} parcels — use Search or Courier filter above to narrow down.</td></tr>`
+            : '');
+      }
+    }
+
     const tbody = $('settlements-tbody');
     if (!tbody) return;
     if (!settlements.length) {
@@ -2696,11 +2763,27 @@
     if ($('btn-clear-settlements')) {
       $('btn-clear-settlements').addEventListener('click', () => {
         const list = App.Storage.getSettlements ? App.Storage.getSettlements() : [];
-        if (!list.length) return toast('No settlement records to clear.', 'info');
-        if (!global.confirm(`Delete all ${list.length} settlement / cheque records?`)) return;
-        const res = App.Storage.clearSettlements();
+        if (!global.confirm(`Delete all ${list.length} settlement records AND reset Paid/Cheque marks on parcels?`)) return;
+        const res = App.Storage.clearSettlements(true);
         renderAll();
-        toast(`Cleared all ${res.count} settlement records.`, 'success');
+        toast(`Cleared ${res.count} settlement records & reset parcel cheque marks.`, 'success');
+      });
+    }
+    ['pp-filter-status', 'pp-filter-courier'].forEach((id) => {
+      if ($(id)) $(id).addEventListener('change', () => renderSettlementsSection(App.Storage.getParcels()));
+    });
+    if ($('pp-filter-search')) {
+      $('pp-filter-search').addEventListener('input', () => renderSettlementsSection(App.Storage.getParcels()));
+    }
+    if ($('parcel-payouts-tbody')) {
+      $('parcel-payouts-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-parcel-paid]');
+        if (!btn || !App.Storage.setParcelPaymentStatus) return;
+        const pid = btn.getAttribute('data-toggle-parcel-paid');
+        const wasPaid = btn.getAttribute('data-currently-paid') === '1';
+        App.Storage.setParcelPaymentStatus(pid, !wasPaid);
+        renderAll();
+        toast(wasPaid ? 'Parcel marked Unpaid.' : 'Parcel marked Paid!', wasPaid ? 'info' : 'success');
       });
     }
     const openChequeOrdersView = (tabKey) => {

@@ -984,7 +984,7 @@
     return false;
   }
 
-  function clearSettlements() {
+  function clearSettlements(alsoClearParcelCheques) {
     const s = getState();
     const list = Array.isArray(s.settlements) ? s.settlements : [];
     const count = list.length;
@@ -993,9 +993,36 @@
       if (x && x.id) s.deletedIds.push(x.id);
     });
     s.settlements = [];
+    if (alsoClearParcelCheques && Array.isArray(s.parcels)) {
+      s.parcels.forEach((p) => {
+        if (p.chequeNo || p.paymentStatus) {
+          delete p.chequeNo;
+          delete p.chequeDate;
+          delete p.paymentStatus;
+        }
+      });
+    }
     save();
     audit('SETTLEMENT_CLEAR_ALL', `Cleared all ${count} settlement records`);
     return { count };
+  }
+
+  function setParcelPaymentStatus(parcelId, isPaid, chequeNo) {
+    const s = getState();
+    const p = s.parcels.find((x) => x.id === parcelId);
+    if (!p) return false;
+    if (isPaid) {
+      p.paymentStatus = 'Paid';
+      if (chequeNo) p.chequeNo = cleanStr(chequeNo, 60);
+      if (!p.chequeDate) p.chequeDate = App.Aging.getTodayISO();
+    } else {
+      delete p.paymentStatus;
+      delete p.chequeNo;
+      delete p.chequeDate;
+    }
+    p.updatedAt = new Date().toISOString();
+    save();
+    return true;
   }
 
   function markParcelCheques(updates) {
@@ -1039,6 +1066,7 @@
     deleteSettlement,
     clearSettlements,
     markParcelCheques,
+    setParcelPaymentStatus,
     findByTracking,
     findById,
     addParcel,
