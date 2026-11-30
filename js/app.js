@@ -628,6 +628,22 @@
     return `<span class="chip chip-blue">Processing</span>`;
   }
 
+  function chequeChipHTML(p) {
+    const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+    if (hasChq) {
+      const isProc = /process/i.test(String(p.paymentStatus || ''));
+      const label = p.chequeNo ? `Chq: ${p.chequeNo}` : (isProc ? 'Chq Processing' : 'COD Paid');
+      const style = isProc
+        ? 'background:#fef3c7; color:#92400e; border:1px solid #fcd34d;'
+        : 'background:var(--green-bg); color:var(--green-text); border:1px solid var(--green-border);';
+      return `<span class="mono" title="${esc((p.paymentStatus || 'Paid') + (p.chequeDate ? ' • ' + p.chequeDate : ''))}" style="display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; ${style}">${esc(label)}</span>`;
+    }
+    if (p.status === 'Delivered') {
+      return `<span style="display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa;">Unpaid COD</span>`;
+    }
+    return '';
+  }
+
   function renderPagination(totalItems) {
     const infoEl = $('pagination-info');
     const ctrlEl = $('pagination-controls');
@@ -712,7 +728,12 @@
             <td style="color:var(--text-primary); font-weight:500;">
               <div style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(destTxt)}<span style="color:var(--text-muted); font-weight:400;">${esc(citySub)}</span></div>
             </td>
-            <td>${statusChipHTML(ev)}</td>
+            <td>
+              <div style="display:flex; flex-direction:column; align-items:flex-start;">
+                ${statusChipHTML(ev)}
+                ${chequeChipHTML(p)}
+              </div>
+            </td>
             <td class="mono" style="font-size:12.5px; color:var(--text-secondary); white-space:nowrap;">${esc(p.dispatchDate || '')}${ageTagHTML(ev)}</td>
             <td style="text-align:right; white-space:nowrap;">
               <button type="button" class="row-icon-btn" title="Live Track" data-action="track" data-cn="${esc(p.trackingNumber)}" data-courier="${esc(p.courier)}">
@@ -745,7 +766,10 @@
                   <div style="font-size:11.5px; color:var(--text-muted); margin-top:1px;">${esc(orderLabel)}${p.codAmount ? ' • Rs. ' + Number(p.codAmount).toLocaleString() : ''}</div>
                 </div>
               </div>
-              ${statusChipHTML(ev)}
+              <div style="display:flex; flex-direction:column; align-items:flex-end; flex-shrink:0;">
+                ${statusChipHTML(ev)}
+                ${chequeChipHTML(p)}
+              </div>
             </div>
             ${prodLine}
             <div class="mob-card-bottom">
@@ -2694,6 +2718,31 @@
     }
     if ($('btn-view-cheque-unpaid')) {
       $('btn-view-cheque-unpaid').addEventListener('click', () => openChequeOrdersView('cheque_unpaid'));
+    }
+    if ($('btn-export-unpaid-csv')) {
+      $('btn-export-unpaid-csv').addEventListener('click', () => {
+        const unpaid = App.Storage.getParcels().filter((p) => {
+          if (p.status !== 'Delivered') return false;
+          const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+          return !hasChq;
+        });
+        if (!unpaid.length) return toast('No unpaid delivered parcels found!', 'info');
+        const headers = ['CN / Tracking #', 'Order ID', 'Courier', 'COD Amount (Rs.)', 'Customer', 'City', 'Dispatch Date', 'Delivered At'];
+        const rows = unpaid.map((p) => [
+          p.trackingNumber || '',
+          p.orderId || '',
+          p.courier || '',
+          p.codAmount || 0,
+          p.customerName || '',
+          p.destinationCity || '',
+          p.dispatchDate || '',
+          p.deliveredAt ? String(p.deliveredAt).slice(0, 10) : ''
+        ]);
+        const escCell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const csvStr = '\uFEFF' + [headers.map(escCell).join(','), ...rows.map((r) => r.map(escCell).join(','))].join('\r\n');
+        App.CSV.triggerDownload(`reed_unpaid_delivered_cod_${App.Aging.getTodayISO()}.csv`, csvStr, 'text/csv;charset=utf-8;');
+        toast(`Exported ${unpaid.length} unpaid delivered parcels CSV!`, 'success');
+      });
     }
 
     // Reports Date-Wise Scan Filter Presets
