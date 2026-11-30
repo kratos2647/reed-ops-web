@@ -1373,9 +1373,9 @@
     $('btn-return-torch').textContent = c.torchOn ? 'Flash ON' : 'Flash';
     $('btn-return-zoom').style.display = running && c.zoomSupported ? 'inline-flex' : 'none';
     $('btn-return-zoom').textContent = `${c.currentZoom || 1}x`;
-    const mode = App.Scanner.getScanMode ? App.Scanner.getScanMode() : 'auto';
+    const mode = App.Scanner.getScanMode ? App.Scanner.getScanMode() : 'barcode';
     const facing = App.Scanner.getCameraFacing ? App.Scanner.getCameraFacing() : 'environment';
-    const modeLbl = mode === 'qr' ? 'QR' : mode === 'barcode' ? '1D' : 'QR+1D';
+    const modeLbl = mode === 'qr' ? 'QR' : '1D';
     const facingLbl = facing === 'user' ? 'Cam: Front' : 'Cam: Back';
     if ($('btn-return-scan-mode')) $('btn-return-scan-mode').textContent = modeLbl;
     if ($('btn-gate-scan-mode')) $('btn-gate-scan-mode').textContent = modeLbl;
@@ -1926,7 +1926,7 @@
     });
     const cycleScanMode = () => {
       const cur = App.Scanner.getScanMode();
-      const next = cur === 'auto' ? 'barcode' : cur === 'barcode' ? 'qr' : 'auto';
+      const next = cur === 'qr' ? 'barcode' : 'qr';
       App.Scanner.setScanMode(next);
     };
     const toggleCamFacing = () => {

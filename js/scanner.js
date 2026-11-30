@@ -31,7 +31,7 @@
   let currentZoom = 1;
   let zoomRange = null;
   let torchSupported = false;
-  let currentScanMode = 'auto'; // 'auto' (QR + 1D) | 'barcode' | 'qr'
+  let currentScanMode = 'barcode'; // 'barcode' (1D) | 'qr' (QR)
   let currentFacing = 'environment'; // 'environment' (back) | 'user' (front)
 
   const MIN_BARCODE_LEN = 6;
@@ -41,7 +41,7 @@
   }
 
   function setScanMode(mode) {
-    currentScanMode = mode === 'qr' || mode === 'barcode' ? mode : 'auto';
+    currentScanMode = mode === 'qr' ? 'qr' : 'barcode';
     return currentScanMode;
   }
 
