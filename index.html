@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=59" />
+  <link rel="stylesheet" href="css/styles.css?v=60" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -976,6 +976,7 @@
             <label for="inp-import-cheque-csv" class="btn btn-sm" style="cursor:pointer; display:inline-flex; align-items:center;">Import Cheque CSV</label>
             <input type="file" id="inp-import-cheque-csv" accept=".csv,.txt" class="sr-only" />
             <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export Settlement CSV</button>
+            <button type="button" id="btn-clear-settlements" class="btn btn-sm btn-danger">Clear All</button>
           </div>
         </div>
         <div class="panel-body">
@@ -1003,6 +1004,18 @@
             </div>
           </div>
 
+          
+          <!-- Parcel-Level Cheque Status Bar (Trax & Leopards) -->
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:11px 14px; border-radius:12px; border:1px solid var(--border-subtle); background:var(--bg-subtle); margin-bottom:14px;">
+            <div style="font-size:12px; color:var(--text-secondary);">
+              <strong style="color:var(--text-primary);">Parcel Cheque Tracking:</strong>
+              <span id="stl-cheque-parcel-summary" style="margin-left:6px;">Paid: 0 &bull; Unpaid: 0</span>
+            </div>
+            <div class="btn-group" style="gap:6px;">
+              <button type="button" id="btn-view-cheque-paid" class="btn btn-sm">View Cheque Paid</button>
+              <button type="button" id="btn-view-cheque-unpaid" class="btn btn-sm">View Unpaid Delivered</button>
+            </div>
+          </div>
           <!-- Log New Courier Settlement Form -->
           <form id="settlement-entry-form" autocomplete="off" style="padding:14px; border-radius:14px; border:1px solid var(--border-subtle); background:#ffffff; margin-bottom:14px;">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
@@ -1593,15 +1606,15 @@
     </div>
   </div>
 
-  <script src="js/security.js?v=59"></script>
-  <script src="js/couriers.js?v=59"></script>
-  <script src="js/aging.js?v=59"></script>
-  <script src="js/audio.js?v=59"></script>
-  <script src="js/storage.js?v=59"></script>
-  <script src="js/cloud-sync.js?v=59"></script>
-  <script src="js/tracking-api.js?v=59"></script>
-  <script src="js/csv.js?v=59"></script>
-  <script src="js/scanner.js?v=59"></script>
-  <script src="js/app.js?v=59"></script>
+  <script src="js/security.js?v=60"></script>
+  <script src="js/couriers.js?v=60"></script>
+  <script src="js/aging.js?v=60"></script>
+  <script src="js/audio.js?v=60"></script>
+  <script src="js/storage.js?v=60"></script>
+  <script src="js/cloud-sync.js?v=60"></script>
+  <script src="js/tracking-api.js?v=60"></script>
+  <script src="js/csv.js?v=60"></script>
+  <script src="js/scanner.js?v=60"></script>
+  <script src="js/app.js?v=60"></script>
 </body>
 </html>

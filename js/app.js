@@ -585,9 +585,18 @@
         if (!/delivered\s+to\s+shipper|returned\s+to\s+shipper|replacement\s*-\s*delivered\s+to\s+shipper/.test(raw)) return false;
       }
       if (status === 'delivered' && ev.tier !== 'delivered') return false;
+      if (status === 'cheque_paid') {
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        if (!hasChq) return false;
+      }
+      if (status === 'cheque_unpaid') {
+        if (p.status !== 'Delivered') return false;
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        if (hasChq) return false;
+      }
       if (status === 'returned' && ev.tier !== 'returned') return false;
       if (q) {
-        const hay = `${p.trackingNumber} ${p.orderId} ${p.itemDescription || ''} ${p.customerName} ${p.customerPhone} ${p.destinationCity || ''} ${p.courier} ${p.courierStatus || ''}`.toLowerCase();
+        const hay = `${p.trackingNumber} ${p.orderId} ${p.itemDescription || ''} ${p.customerName} ${p.customerPhone} ${p.destinationCity || ''} ${p.courier} ${p.courierStatus || ''} ${p.chequeNo || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -859,6 +868,25 @@
     if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
     if ($('stl-deduction-breakdown')) {
       $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
+    }
+    if ($('stl-cheque-parcel-summary')) {
+      let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
+      (parcels || []).forEach((p) => {
+        const isLcs = String(p.courier || '').toLowerCase().includes('leopard');
+        const isTrax = String(p.courier || '').toLowerCase().includes('trax');
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        if (hasChq) {
+          if (isTrax) paidTrax++;
+          else if (isLcs) paidLcs++;
+        } else if (p.status === 'Delivered') {
+          if (isTrax) unpaidTrax++;
+          else if (isLcs) unpaidLcs++;
+        }
+      });
+      const totalPaidP = paidTrax + paidLcs;
+      const totalUnpaidP = unpaidTrax + unpaidLcs;
+      $('stl-cheque-parcel-summary').textContent =
+        `Cheque Issued: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Unpaid Delivered: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
     }
 
     const tbody = $('settlements-tbody');
@@ -2593,12 +2621,19 @@
             btn.textContent = msg;
           });
           renderAll();
-          if (r.chequesSaved > 0) {
-            toast(`Fetched ${r.chequesSaved} cheque(s) from ${r.paidParcelsFound} paid parcels!`, 'success');
+          const detail = `Leopards: ${r.lcsPaid || 0}/${r.lcsChecked || 0} • Trax: ${r.traxPaid || 0}/${r.traxChecked || 0}`;
+          if (r.chequesSaved > 0 || r.paidParcelsFound > 0) {
+            toast(`Fetched ${r.chequesSaved} cheque(s) from ${r.paidParcelsFound} paid parcels! (${detail})`, 'success');
           } else if (r.errors && r.errors.length) {
-            toast(`Checked ${r.parcelsChecked} parcels. ${r.errors[0]}`, 'warning');
+            const isCors = r.errors.some((e) => /failed to fetch|cors|network|proxy/i.test(e));
+            toast(
+              isCors
+                ? `Courier API blocked by Web CORS — Desktop app (REED-Ops.exe) par Fetch Cheques chalayein ya Cheque CSV import karein.`
+                : `API note: ${r.errors[0]} (${detail})`,
+              'warning'
+            );
           } else {
-            toast(`Checked ${r.parcelsChecked} parcels — no paid cheques returned by courier API yet.`, 'info');
+            toast(`Checked ${r.parcelsChecked} parcels (${detail}) — no paid cheques returned yet.`, 'info');
           }
         } catch (err) {
           toast(`Cheque fetch failed: ${err.message || err}`, 'error');
@@ -2633,6 +2668,32 @@
         const r = App.CSV.exportSettlementsCSV(App.Storage.getSettlements());
         toast(r.ok ? `Exported ${r.count} settlements` : 'No settlements recorded yet.', r.ok ? 'success' : 'warning');
       });
+    }
+    if ($('btn-clear-settlements')) {
+      $('btn-clear-settlements').addEventListener('click', () => {
+        const list = App.Storage.getSettlements ? App.Storage.getSettlements() : [];
+        if (!list.length) return toast('No settlement records to clear.', 'info');
+        if (!global.confirm(`Delete all ${list.length} settlement / cheque records?`)) return;
+        const res = App.Storage.clearSettlements();
+        renderAll();
+        toast(`Cleared all ${res.count} settlement records.`, 'success');
+      });
+    }
+    const openChequeOrdersView = (tabKey) => {
+      if ($('filter-search')) $('filter-search').value = '';
+      if ($('filter-courier')) $('filter-courier').value = 'All';
+      if ($('filter-date-from')) $('filter-date-from').value = '';
+      if ($('filter-date-to')) $('filter-date-to').value = '';
+      ui.dateFrom = '';
+      ui.dateTo = '';
+      setActiveNav('overview');
+      setStatusTab(tabKey);
+    };
+    if ($('btn-view-cheque-paid')) {
+      $('btn-view-cheque-paid').addEventListener('click', () => openChequeOrdersView('cheque_paid'));
+    }
+    if ($('btn-view-cheque-unpaid')) {
+      $('btn-view-cheque-unpaid').addEventListener('click', () => openChequeOrdersView('cheque_unpaid'));
     }
 
     // Reports Date-Wise Scan Filter Presets

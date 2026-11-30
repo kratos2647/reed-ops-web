@@ -748,6 +748,7 @@
     const detectedCourier = autoDetectedCourier || fallbackCourier || 'Leopards';
 
     const groups = {};
+    const parcelChequeUpdates = [];
     let rowCount = 0;
     let skippedOutside = 0;
     for (let r = 1; r < matrix.length; r++) {
@@ -827,6 +828,14 @@
       g.rtoOtherDeduction += rto;
       g.netReceived += finalNet;
       g.rows++;
+      if (rowCn) {
+        parcelChequeUpdates.push({
+          trackingNumber: rowCn,
+          chequeNo: ref,
+          chequeDate: dateStr,
+          paymentStatus: /process/i.test(payStatus) ? 'Processing' : 'Paid'
+        });
+      }
     }
 
     const list = Object.values(groups);
@@ -852,6 +861,9 @@
         notes: noteParts.length ? noteParts.join(' • ') : `Imported Cheque CSV (${g.rows} rows)`
       });
     });
+    if (parcelChequeUpdates.length && App.Storage && App.Storage.markParcelCheques) {
+      App.Storage.markParcelCheques(parcelChequeUpdates);
+    }
     return { ok: true, cheques: list.length, rows: rowCount, skippedOutside };
   }
 

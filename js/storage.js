@@ -984,6 +984,49 @@
     return false;
   }
 
+  function clearSettlements() {
+    const s = getState();
+    const list = Array.isArray(s.settlements) ? s.settlements : [];
+    const count = list.length;
+    if (!Array.isArray(s.deletedIds)) s.deletedIds = [];
+    list.forEach((x) => {
+      if (x && x.id) s.deletedIds.push(x.id);
+    });
+    s.settlements = [];
+    save();
+    audit('SETTLEMENT_CLEAR_ALL', `Cleared all ${count} settlement records`);
+    return { count };
+  }
+
+  function markParcelCheques(updates) {
+    if (!Array.isArray(updates) || !updates.length) return { updated: 0 };
+    const s = getState();
+    const byCn = new Map();
+    s.parcels.forEach((p) => {
+      const k = App.Couriers.normalizeTracking(p.trackingNumber);
+      if (k) byCn.set(k, p);
+    });
+    let updated = 0;
+    const nowISO = new Date().toISOString();
+    updates.forEach((u) => {
+      if (!u || !u.trackingNumber) return;
+      const p = byCn.get(App.Couriers.normalizeTracking(u.trackingNumber));
+      if (!p) return;
+      const newNo = cleanStr(u.chequeNo || '', 60);
+      const newDate = cleanStr(u.chequeDate || '', 20);
+      const newStatus = cleanStr(u.paymentStatus || 'Paid', 30);
+      if (p.chequeNo !== newNo || p.paymentStatus !== newStatus || (newDate && p.chequeDate !== newDate)) {
+        if (newNo) p.chequeNo = newNo;
+        if (newDate) p.chequeDate = newDate;
+        p.paymentStatus = newStatus;
+        p.updatedAt = nowISO;
+        updated++;
+      }
+    });
+    if (updated > 0) save();
+    return { updated };
+  }
+
   App.Storage = {
     load,
     save,
@@ -994,6 +1037,8 @@
     addSettlement,
     upsertSettlementByRef,
     deleteSettlement,
+    clearSettlements,
+    markParcelCheques,
     findByTracking,
     findById,
     addParcel,

@@ -728,8 +728,18 @@
 
     let chequesSaved = 0;
     let parcelsChecked = 0;
+    let lcsChecked = 0;
+    let traxChecked = 0;
     let paidParcelsFound = 0;
+    let lcsPaid = 0;
+    let traxPaid = 0;
     const errors = [];
+    const parcelChequeUpdates = [];
+    const parcelCodByCn = new Map();
+    parcels.forEach((p) => {
+      const k = App.Couriers.normalizeTracking(p.trackingNumber);
+      if (k) parcelCodByCn.set(k, Number(p.codAmount) || 0);
+    });
 
     // 1. Leopards getPaymentDetails (50 CNs per batch)
     if (lcsParcels.length > 0 && hasLiveCredentials('Leopards', cfg)) {
@@ -740,6 +750,7 @@
         const batch = lcsParcels.slice(i, i + batchSize);
         const cns = batch.map((p) => App.Couriers.normalizeTracking(p.trackingNumber)).filter(Boolean);
         parcelsChecked += batch.length;
+        lcsChecked += batch.length;
         if (onProgress) onProgress(`Leopards cheques (${Math.min(i + batchSize, lcsParcels.length)}/${lcsParcels.length})...`);
         try {
           const res = await courierFetch(
@@ -762,20 +773,33 @@
             ? d.data
             : Array.isArray(d.packet_list)
             ? d.packet_list
+            : Array.isArray(d)
+            ? d
             : [];
           list.forEach((row) => {
             if (!row || typeof row !== 'object') return;
             const st = String(row.status || row.payment_status || '').toLowerCase();
-            const chqNo = String(row.cheque_no || row.cheque_number || row.invoice_no || row.cpr_no || '').trim();
-            const isPaid = Boolean(chqNo) || /paid|settled|cleared|transferred/.test(st);
+            const chqNo = String(row.cheque_no || row.cheque_number || row.invoice_cheque_no || row.invoice_no || row.cpr_no || '').trim();
+            const isPaid = Boolean(chqNo) || /paid|settled|cleared|transferred|processing/.test(st);
             if (!isPaid) return;
             paidParcelsFound++;
-            const ref = chqNo || `LCS-${String(row.cheque_date || row.payment_date || App.Aging.getTodayISO()).slice(0, 10)}`;
+            lcsPaid++;
+            const rowCn = App.Couriers.normalizeTracking(row.cn_number || row.booked_packet_cn || row.cn || row.tracking_number || '');
+            const chqDate = String(row.cheque_date || row.payment_date || row.invoice_date || App.Aging.getTodayISO()).slice(0, 10);
+            const ref = chqNo || `LCS-${chqDate}`;
+            if (rowCn) {
+              parcelChequeUpdates.push({
+                trackingNumber: rowCn,
+                chequeNo: ref,
+                chequeDate: chqDate,
+                paymentStatus: /process/i.test(st) ? 'Processing' : 'Paid'
+              });
+            }
             if (!byCheque[ref]) {
               byCheque[ref] = {
                 courier: 'Leopards',
                 refNumber: ref,
-                date: String(row.cheque_date || row.payment_date || App.Aging.getTodayISO()).slice(0, 10),
+                date: chqDate,
                 grossCod: 0,
                 shippingFee: 0,
                 taxDeducted: 0,
@@ -785,11 +809,11 @@
               };
             }
             const g = byCheque[ref];
-            const gross = num(row.cod_amount || row.booked_packet_collect_amount || row.amount);
+            const gross = num(row.cod_amount || row.booked_packet_collect_amount || row.amount) || (rowCn ? parcelCodByCn.get(rowCn) || 0 : 0);
             const ship = num(row.delivery_charges || row.shipping_charges || row.service_charges || row.fuel_charges);
-            const tax = num(row.gst || row.tax || row.sales_tax) + num(row.wht || row.withholding_tax || row.income_tax);
+            const tax = num(row.gst || row.tax || row.sales_tax || row.wht_st) + num(row.wht || row.withholding_tax || row.income_tax || row.wht_it);
             const rto = num(row.rto_charges || row.return_charges || row.other_charges || row.deduction);
-            const net = num(row.net_amount || row.net_payable || row.payable_amount) || Math.max(0, gross - (ship + tax + rto));
+            const net = num(row.net_amount || row.net_payable || row.payable_amount || row.gross_collected_amount) || Math.max(0, gross - (ship + tax + rto));
             g.grossCod += gross;
             g.shippingFee += ship;
             g.taxDeducted += tax;
@@ -798,7 +822,7 @@
             g.cnt++;
           });
         } catch (err) {
-          errors.push(`Leopards: ${err.message || 'API error'}`);
+          if (errors.length < 3) errors.push(`Leopards: ${err.message || 'API error'}`);
         }
       }
       Object.values(byCheque).forEach((g) => {
@@ -817,59 +841,77 @@
           chequesSaved++;
         }
       });
+    } else if (lcsParcels.length > 0 && !hasLiveCredentials('Leopards', cfg)) {
+      errors.push('Leopards API credentials missing in Settings');
     }
 
-    // 2. Trax Sonic v2.0 payment_status + charges (Delivered parcels)
+    // 2. Trax Sonic v2.0 payment_status + charges (ALL Delivered parcels in parallel batches of 8)
     if (traxParcels.length > 0 && hasLiveCredentials('Trax', cfg)) {
       const base = getTraxBaseUrl(cfg);
       const headers = { Authorization: cfg.traxApiKey, Accept: 'application/json' };
       const byInv = {};
-      const limit = Math.min(traxParcels.length, 120);
-      for (let i = 0; i < limit; i++) {
-        const p = traxParcels[i];
-        const tn = App.Couriers.normalizeTracking(p.trackingNumber);
-        parcelsChecked++;
-        if (onProgress && i % 5 === 0) onProgress(`Trax payments (${i + 1}/${limit})...`);
-        try {
-          const [payRes, chgRes] = await Promise.allSettled([
-            courierFetch(`${base}/api/shipment/payment_status?tracking_number=${encodeURIComponent(tn)}`, { method: 'GET', headers }, cfg),
-            courierFetch(`${base}/api/shipment/charges?tracking_number=${encodeURIComponent(tn)}`, { method: 'GET', headers }, cfg)
-          ]);
-          const payData = payRes.status === 'fulfilled' && payRes.value.data ? payRes.value.data : {};
-          const chgData = chgRes.status === 'fulfilled' && chgRes.value.data && chgRes.value.data.charges ? chgRes.value.data.charges : {};
-          const pStat = String(payData.current_payment_status || payData.payment_status || '').toLowerCase();
-          if (!/paid|settled|transferred|completed/.test(pStat)) continue;
-          paidParcelsFound++;
-          const invDate = String(payData.invoice_date || payData.payment_date || p.deliveredAt || App.Aging.getTodayISO()).slice(0, 10);
-          const ref = String(payData.invoice_number || payData.cheque_no || `TRX-${invDate}`).trim();
-          if (!byInv[ref]) {
-            byInv[ref] = {
-              courier: 'Trax',
-              refNumber: ref,
-              date: invDate,
-              grossCod: 0,
-              shippingFee: 0,
-              taxDeducted: 0,
-              rtoOtherDeduction: 0,
-              netReceived: 0,
-              cnt: 0
-            };
-          }
-          const g = byInv[ref];
-          const gross = num(chgData.cod_amount || chgData.amount) || Number(p.codAmount) || 0;
-          const ship = num(chgData.service_charges || chgData.weight_charges || chgData.shipping_charges) + num(chgData.fuel_surcharge || chgData.cash_handling_charges);
-          const tax = num(chgData.gst || chgData.sales_tax || chgData.tax) + num(chgData.wht || chgData.withholding_tax);
-          const rto = num(chgData.rto_charges || chgData.other_charges);
-          const net = num(chgData.net_payable || chgData.net_amount) || Math.max(0, gross - (ship + tax + rto));
-          g.grossCod += gross;
-          g.shippingFee += ship;
-          g.taxDeducted += tax;
-          g.rtoOtherDeduction += rto;
-          g.netReceived += net;
-          g.cnt++;
-        } catch (err) {
-          if (errors.length < 3) errors.push(`Trax: ${err.message || 'API error'}`);
-        }
+      const concurrency = 8;
+      for (let i = 0; i < traxParcels.length; i += concurrency) {
+        const chunk = traxParcels.slice(i, i + concurrency);
+        if (onProgress) onProgress(`Trax payments (${Math.min(i + concurrency, traxParcels.length)}/${traxParcels.length})...`);
+        await Promise.all(
+          chunk.map(async (p) => {
+            const tn = App.Couriers.normalizeTracking(p.trackingNumber);
+            parcelsChecked++;
+            traxChecked++;
+            try {
+              const [payRes, chgRes] = await Promise.allSettled([
+                courierFetch(`${base}/api/shipment/payment_status?tracking_number=${encodeURIComponent(tn)}`, { method: 'GET', headers }, cfg),
+                courierFetch(`${base}/api/shipment/charges?tracking_number=${encodeURIComponent(tn)}`, { method: 'GET', headers }, cfg)
+              ]);
+              if (payRes.status === 'rejected' && errors.length < 3) {
+                errors.push(`Trax: ${payRes.reason && payRes.reason.message ? payRes.reason.message : 'API error'}`);
+              }
+              const payData = payRes.status === 'fulfilled' && payRes.value.data ? payRes.value.data : {};
+              const chgData = chgRes.status === 'fulfilled' && chgRes.value.data && chgRes.value.data.charges ? chgRes.value.data.charges : {};
+              const pStat = String(payData.current_payment_status || payData.payment_status || payData.status_message || '').toLowerCase();
+              const rawRef = String(payData.invoice_number || payData.cheque_no || payData.payment_id || '').trim();
+              if (!/paid|settled|transferred|completed/.test(pStat) && !rawRef) return;
+              paidParcelsFound++;
+              traxPaid++;
+              const invDate = String(payData.invoice_date || payData.payment_date || p.deliveredAt || App.Aging.getTodayISO()).slice(0, 10);
+              const ref = rawRef || `TRX-${invDate}`;
+              parcelChequeUpdates.push({
+                trackingNumber: tn,
+                chequeNo: ref,
+                chequeDate: invDate,
+                paymentStatus: 'Paid'
+              });
+              if (!byInv[ref]) {
+                byInv[ref] = {
+                  courier: 'Trax',
+                  refNumber: ref,
+                  date: invDate,
+                  grossCod: 0,
+                  shippingFee: 0,
+                  taxDeducted: 0,
+                  rtoOtherDeduction: 0,
+                  netReceived: 0,
+                  cnt: 0
+                };
+              }
+              const g = byInv[ref];
+              const gross = num(chgData.cod_amount || chgData.amount) || Number(p.codAmount) || 0;
+              const ship = num(chgData.service_charges || chgData.weight_charges || chgData.shipping_charges) + num(chgData.fuel_surcharge || chgData.cash_handling_charges);
+              const tax = num(chgData.gst || chgData.sales_tax || chgData.tax) + num(chgData.wht || chgData.withholding_tax);
+              const rto = num(chgData.rto_charges || chgData.other_charges);
+              const net = num(chgData.net_payable || chgData.net_amount) || Math.max(0, gross - (ship + tax + rto));
+              g.grossCod += gross;
+              g.shippingFee += ship;
+              g.taxDeducted += tax;
+              g.rtoOtherDeduction += rto;
+              g.netReceived += net;
+              g.cnt++;
+            } catch (err) {
+              if (errors.length < 3) errors.push(`Trax: ${err.message || 'API error'}`);
+            }
+          })
+        );
       }
       Object.values(byInv).forEach((g) => {
         if (g.grossCod > 0 || g.netReceived > 0) {
@@ -887,12 +929,22 @@
           chequesSaved++;
         }
       });
+    } else if (traxParcels.length > 0 && !hasLiveCredentials('Trax', cfg)) {
+      errors.push('Trax API key missing in Settings');
+    }
+
+    if (parcelChequeUpdates.length && App.Storage && App.Storage.markParcelCheques) {
+      App.Storage.markParcelCheques(parcelChequeUpdates);
     }
 
     return {
       ok: true,
       parcelsChecked,
+      lcsChecked,
+      traxChecked,
       paidParcelsFound,
+      lcsPaid,
+      traxPaid,
       chequesSaved,
       errors
     };
