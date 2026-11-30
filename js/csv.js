@@ -722,19 +722,30 @@
       };
     };
 
-    // Build set of added CNs & earliest parcel date in app so only added parcels' money is counted
+    // Build map of added CNs -> parcel courier & earliest parcel date in app so only added parcels' money is counted
     const appParcels = App.Storage ? App.Storage.getParcels() : [];
-    const addedCnSet = new Set(appParcels.map((p) => App.Couriers.normalizeTracking(p.trackingNumber)));
+    const addedCnMap = new Map();
     let minParcelDate = '';
     appParcels.forEach((p) => {
+      const ncn = App.Couriers.normalizeTracking(p.trackingNumber);
+      if (ncn) addedCnMap.set(ncn, p.courier || '');
       const d = parseAnyDate(p.dispatchDate);
       if (d && (!minParcelDate || d < minParcelDate)) minParcelDate = d;
     });
 
     const fullHeaderStr = headers.join(' ');
-    const detectedCourier =
-      fallbackCourier ||
-      (/leopard|lcs|cpr|packet|ibfs|faysal/.test(fullHeaderStr) ? 'Leopards' : /trax|sonic/.test(fullHeaderStr) ? 'Trax' : 'Leopards');
+    const sampleRowsStr = matrix
+      .slice(1, 8)
+      .map((r) => (r || []).join(' '))
+      .join(' ')
+      .toLowerCase();
+    const combinedProbe = `${fullHeaderStr} ${sampleRowsStr}`;
+    const autoDetectedCourier = /leopard|\blcs\b|cpr|packet|ibfs|faysal|wht\.?it|wht\.?st|finance-cheque|\bfs\d{8,}/i.test(combinedProbe)
+      ? 'Leopards'
+      : /trax|sonic/i.test(combinedProbe)
+        ? 'Trax'
+        : '';
+    const detectedCourier = autoDetectedCourier || fallbackCourier || 'Leopards';
 
     const groups = {};
     let rowCount = 0;
@@ -743,13 +754,17 @@
       const row = matrix[r];
       if (!row || row.every((c) => !String(c || '').trim())) continue;
 
+      let matchedParcelCourier = '';
+      const rowCn = idxCn >= 0 ? App.Couriers.normalizeTracking(row[idxCn]) : '';
       // If CSV is parcel-level (has CN column) and onlyAddedParcels is on, skip CNs not in our app!
-      if (onlyAddedParcels && idxCn >= 0 && addedCnSet.size > 0) {
-        const cn = App.Couriers.normalizeTracking(row[idxCn]);
-        if (!cn || !addedCnSet.has(cn)) {
+      if (onlyAddedParcels && idxCn >= 0 && addedCnMap.size > 0) {
+        if (!rowCn || !addedCnMap.has(rowCn)) {
           skippedOutside++;
           continue;
         }
+        matchedParcelCourier = addedCnMap.get(rowCn) || '';
+      } else if (rowCn && addedCnMap.has(rowCn)) {
+        matchedParcelCourier = addedCnMap.get(rowCn) || '';
       }
 
       const gross = idxGross >= 0 ? Math.abs(num(row[idxGross])) : 0;
@@ -773,9 +788,13 @@
       }
 
       rowCount++;
-      const courier = idxCourier >= 0 && row[idxCourier] ? String(row[idxCourier]).trim() : detectedCourier;
       const chqVal = idxCheque >= 0 ? String(row[idxCheque] || '').trim() : '';
       const invVal = idxInvoice >= 0 ? String(row[idxInvoice] || '').trim() : '';
+      const rowCourierHint =
+        (idxCourier >= 0 && row[idxCourier] ? String(row[idxCourier]).trim() : '') ||
+        matchedParcelCourier ||
+        (/^IBFS/i.test(chqVal) || /^[A-Z]{2}\d{8,}/i.test(rowCn) ? 'Leopards' : /^\d{12,16}$/.test(rowCn) ? 'Trax' : '');
+      const courier = rowCourierHint || detectedCourier;
       const ref = chqVal || invVal || `CSV-${courier.slice(0, 3).toUpperCase()}-${dateStr}`;
       const bank = idxBank >= 0 ? String(row[idxBank] || '').trim() : '';
       const codParcels = idxCodCount >= 0 ? Math.round(num(row[idxCodCount])) : 0;

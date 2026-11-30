@@ -875,6 +875,17 @@
   function getSettlements() {
     const s = getState();
     if (!Array.isArray(s.settlements)) s.settlements = [];
+    let fixed = false;
+    s.settlements.forEach((x) => {
+      if (
+        String(x.courier || '').toLowerCase() === 'trax' &&
+        (/^ibfs/i.test(String(x.refNumber || '')) || /faysal bank|finance-cheque/i.test(String(x.notes || '')))
+      ) {
+        x.courier = 'Leopards';
+        fixed = true;
+      }
+    });
+    if (fixed) save();
     return s.settlements;
   }
 
@@ -919,11 +930,16 @@
     const courier = cleanStr(input.courier || 'Trax', 40);
     const ref = cleanStr(input.refNumber || '', 60);
     if (ref) {
-      const idx = s.settlements.findIndex(
+      let idx = s.settlements.findIndex(
         (x) =>
           String(x.courier || '').toLowerCase() === courier.toLowerCase() &&
           String(x.refNumber || '').toLowerCase() === ref.toLowerCase()
       );
+      if (idx < 0 && !/^CSV-/i.test(ref)) {
+        idx = s.settlements.findIndex(
+          (x) => String(x.refNumber || '').toLowerCase() === ref.toLowerCase()
+        );
+      }
       if (idx >= 0) {
         const grossCod = Math.max(0, Number(input.grossCod) || 0);
         const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
@@ -935,6 +951,7 @@
         }
         const nowISO = new Date().toISOString();
         s.settlements[idx] = Object.assign({}, s.settlements[idx], {
+          courier,
           date: cleanStr(input.date, 20) || s.settlements[idx].date || App.Aging.getTodayISO(),
           grossCod: Math.round(grossCod),
           shippingFee: Math.round(shippingFee),
