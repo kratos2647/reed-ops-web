@@ -293,6 +293,26 @@
         </button>
       </div>
 
+      <!-- Dashboard Quick Date-Wise Scanned Sheets Download (Our End Only) -->
+      <div class="panel" style="margin-bottom:14px; border-radius:16px;">
+        <div class="panel-body" style="padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="min-width:0;">
+            <div style="font-size:13px; font-weight:700; color:var(--text-primary);">Our Scanned Sheets (Date-Wise)</div>
+            <div style="font-size:11.5px; color:var(--text-muted);">Sirf aapke end se scan kiye hue returns / dispatch ki date-wise CSV download karein</div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+            <input type="date" id="dash-scan-export-date" class="form-input" style="height:34px; width:136px; font-size:12px; padding:0 8px;" title="Select Scan Date (leave empty for All Dates)" />
+            <select id="dash-scan-export-courier" class="form-select" style="height:34px; width:auto; min-width:108px; font-size:12px;" aria-label="Courier for Scanned Export">
+              <option value="All">All Couriers</option>
+              <option value="Trax">Trax</option>
+              <option value="Leopards">Leopards</option>
+            </select>
+            <button type="button" id="btn-dash-dl-return-csv" class="btn btn-sm btn-primary" style="height:34px;">Return Scan CSV</button>
+            <button type="button" id="btn-dash-dl-dispatch-csv" class="btn btn-sm" style="height:34px;">Dispatch Scan CSV</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Courier Scan Verification & Issue Audit Box (Shown after Verify Courier Scans) -->
       <div id="dash-courier-audit-box" class="panel" style="display:none; margin-bottom:16px;">
         <div class="panel-head">
@@ -786,7 +806,6 @@
 
             <div class="optical-bar">
               <button type="button" id="btn-return-cam-facing" class="optical-ctrl-btn" title="Switch Back / Front Camera">Cam: Back</button>
-              <button type="button" id="btn-return-scan-mode" class="optical-ctrl-btn" title="Cycle Auto (QR+1D) / 1D Barcode / QR Code">QR+1D</button>
               <button type="button" id="btn-return-torch" class="optical-ctrl-btn" style="display:none;">Flash</button>
               <button type="button" id="btn-return-zoom" class="optical-ctrl-btn" style="display:none;">1x</button>
               <button type="button" id="btn-start-return-cam" class="btn btn-primary optical-start-btn">Start Camera</button>
@@ -899,6 +918,48 @@
           <button type="button" id="btn-print-return-slip-rep" class="btn btn-sm">Print Return Slip</button>
           <button type="button" class="btn btn-danger btn-sm" data-report-courier="All" data-report-type="claims">Export Courier Claims CSV</button>
           <button type="button" class="btn btn-primary btn-sm" data-nav-jump="upload">Upload Sheet</button>
+        </div>
+      </div>
+
+      <!-- Our End Scanned Parcels — Separate Trax & Leopards Sheets (Excludes Courier-Only Updates) -->
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Our End Scanned Sheets (Trax &amp; Leopards)</h2>
+            <p class="panel-sub" style="margin:2px 0 0;">Sirf wo parcels jo aapne khud Scanner se scan kiye hain (courier-only scans excluded)</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <input type="date" id="rep-scan-date-from" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="From Scan Date" />
+            <span style="font-size:11.5px; color:var(--text-muted);">to</span>
+            <input type="date" id="rep-scan-date-to" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="To Scan Date" />
+            <button type="button" id="btn-rep-scan-today" class="btn btn-sm" style="height:32px;">Today</button>
+            <button type="button" id="btn-rep-scan-all" class="btn btn-sm" style="height:32px;">All</button>
+            <span class="chip chip-blue">Trax: <strong id="our-scan-trax-cnt">0</strong></span>
+            <span class="chip chip-yellow">Leopards: <strong id="our-scan-lcs-cnt">0</strong></span>
+          </div>
+        </div>
+        <div class="panel-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">All Scanned by Us (Dispatch + Return)</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" data-report-courier="Trax" data-report-type="our_all_scanned">Trax Scanned CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_all_scanned">Leopards Scanned CSV</button>
+            </div>
+          </div>
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Dispatch Scanned Only (Our End)</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_dispatch_scanned">Trax Dispatch CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_dispatch_scanned">Leopards Dispatch CSV</button>
+            </div>
+          </div>
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Return Scanned Only (Our End)</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_return_scanned">Trax Return CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_return_scanned">Leopards Return CSV</button>
+            </div>
+          </div>
         </div>
       </div>
 

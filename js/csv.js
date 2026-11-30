@@ -531,15 +531,59 @@
     const opts = options || {};
     const courierFilter = opts.courier || 'All';
     const reportType = opts.reportType || 'all';
+    const dateFrom = String(opts.dateFrom || '').trim();
+    const dateTo = String(opts.dateTo || '').trim();
     const today = App.Aging.getTodayISO();
+
+    const toLocalDateStr = (ts) => {
+      if (!ts) return '';
+      const s = String(ts).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return '';
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const inDateRange = (dateStr) => {
+      if (!dateFrom && !dateTo) return true;
+      if (!dateStr) return false;
+      if (dateFrom && dateStr < dateFrom) return false;
+      if (dateTo && dateStr > dateTo) return false;
+      return true;
+    };
+
+    const isOurDispatch = (p) => Boolean(p && (p.dispatchScanned || p.dispatchedAt));
+    const isOurReturn = (p) =>
+      Boolean(
+        p &&
+          p.status === 'Returned & Verified' &&
+          p.returnReason !== 'Confirmed (Delivered to Shipper)' &&
+          (p.returnScanned || p.returnReason || p.unrecordedReturn)
+      );
 
     const filtered = parcels.filter((p) => {
       if (courierFilter !== 'All' && p.courier.toLowerCase() !== courierFilter.toLowerCase()) {
         return false;
       }
       const ev = App.Aging.evaluateParcel(p);
+      if (reportType === 'our_dispatch_scanned') {
+        if (!isOurDispatch(p)) return false;
+        return inDateRange(toLocalDateStr(p.dispatchedAt || p.dispatchDate));
+      }
+      if (reportType === 'our_return_scanned') {
+        if (!isOurReturn(p)) return false;
+        return inDateRange(toLocalDateStr(p.returnedAt || p.updatedAt));
+      }
+      if (reportType === 'our_all_scanned') {
+        const dOk = isOurDispatch(p) && inDateRange(toLocalDateStr(p.dispatchedAt || p.dispatchDate));
+        const rOk = isOurReturn(p) && inDateRange(toLocalDateStr(p.returnedAt || p.updatedAt));
+        return dOk || rOk;
+      }
       if (reportType === 'returns_today') {
-        return p.status === 'Returned & Verified' && App.Aging.isSameLocalDay(p.returnedAt, today);
+        return isOurReturn(p) && App.Aging.isSameLocalDay(p.returnedAt, today);
       }
       if (reportType === 'claims') {
         return p.status === 'Returned & Verified' && p.claimStatus && p.claimStatus !== 'None';
@@ -561,6 +605,8 @@
       'Tracking Number',
       'Order ID',
       'Courier',
+      'Our Scan Type',
+      'Dispatch Scanned At',
       'Dispatch Date',
       'Days Elapsed',
       'Status',
@@ -570,7 +616,7 @@
       'COD Amount',
       'Customer Name',
       'Customer Phone',
-      'Return Verified At',
+      'Return Scanned At',
       'Return Condition',
       'Claim Status',
       'Notes'
@@ -578,10 +624,15 @@
 
     const rows = filtered.map((p) => {
       const ev = App.Aging.evaluateParcel(p);
+      const dScan = isOurDispatch(p);
+      const rScan = isOurReturn(p);
+      const scanLabel = dScan && rScan ? 'Dispatch + Return' : dScan ? 'Dispatch Scan' : rScan ? 'Return Scan' : 'Not Scanned';
       return [
         p.trackingNumber,
         p.orderId,
         p.courier,
+        scanLabel,
+        p.dispatchedAt ? App.Aging.formatDateTime(p.dispatchedAt) : '',
         p.dispatchDate,
         ev.days,
         p.status,
@@ -599,7 +650,10 @@
     });
 
     const slugCourier = courierFilter.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const filename = `virsa_${slugCourier}_${reportType}_${today}.csv`;
+    const dateTag = dateFrom && dateTo
+      ? (dateFrom === dateTo ? dateFrom : `${dateFrom}_to_${dateTo}`)
+      : dateFrom || dateTo || today;
+    const filename = `virsa_${slugCourier}_${reportType}_${dateTag}.csv`;
     triggerDownload(filename, toCSVString(headers, rows), 'text/csv;charset=utf-8;');
     if (App.Security) App.Security.logAudit('EXPORT', `Exported ${filtered.length} rows (${filename})`);
     return { ok: true, count: filtered.length, filename };

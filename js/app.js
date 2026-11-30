@@ -444,6 +444,19 @@
     $('utab-delivered').textContent = sum.delivered;
     $('utab-returned').textContent = sum.returnedVerified;
 
+    // Update Our-End Scanned counts per courier in Reports
+    if ($('our-scan-trax-cnt') || $('our-scan-lcs-cnt')) {
+      const isOurs = (p) =>
+        Boolean(p.dispatchScanned || p.dispatchedAt) ||
+        (p.status === 'Returned & Verified' &&
+          p.returnReason !== 'Confirmed (Delivered to Shipper)' &&
+          Boolean(p.returnScanned || p.returnReason || p.unrecordedReturn));
+      const traxCnt = parcels.filter((p) => String(p.courier || '').toLowerCase() === 'trax' && isOurs(p)).length;
+      const lcsCnt = parcels.filter((p) => String(p.courier || '').toLowerCase() === 'leopards' && isOurs(p)).length;
+      if ($('our-scan-trax-cnt')) $('our-scan-trax-cnt').textContent = traxCnt;
+      if ($('our-scan-lcs-cnt')) $('our-scan-lcs-cnt').textContent = lcsCnt;
+    }
+
     // Show 1-click Confirm bar for courier-reported "Delivered to Shipper" returns awaiting confirmation
     const shipperBar = $('shipper-returns-confirm-bar');
     if (shipperBar && App.Storage.getUnconfirmedShipperReturns) {
@@ -2251,14 +2264,16 @@
       else updateReturnCamUI(true, r.capabilities);
     };
     $('btn-start-return-cam').addEventListener('click', startReturnCam);
-    $('btn-return-scan-mode').addEventListener('click', async () => {
-      cycleScanMode();
-      if (App.Scanner.isActive('return-camera-reader')) {
-        await startReturnCam();
-      } else {
-        updateReturnCamUI(false);
-      }
-    });
+    if ($('btn-return-scan-mode')) {
+      $('btn-return-scan-mode').addEventListener('click', async () => {
+        cycleScanMode();
+        if (App.Scanner.isActive('return-camera-reader')) {
+          await startReturnCam();
+        } else {
+          updateReturnCamUI(false);
+        }
+      });
+    }
     $('btn-return-cam-facing').addEventListener('click', async () => {
       toggleCamFacing();
       if (App.Scanner.isActive('return-camera-reader')) {
@@ -2361,19 +2376,70 @@
     document.querySelectorAll('[data-export-returns-today]').forEach((b) =>
       b.addEventListener('click', () => {
         const c = b.getAttribute('data-export-returns-today');
-        const r = App.CSV.exportReportCSV(App.Storage.getParcels(), { courier: c, reportType: 'returns_today' });
-        toast(r.ok ? `Exported ${r.count} ${c} returns today` : `No ${c} returns scanned today.`, r.ok ? 'success' : 'warning');
+        const isDisp = ui.scannerMode === 'dispatch';
+        const rType = isDisp ? 'our_dispatch_scanned' : 'our_return_scanned';
+        const label = isDisp ? 'dispatch scanned' : 'return scanned';
+        const r = App.CSV.exportReportCSV(App.Storage.getParcels(), { courier: c, reportType: rType });
+        toast(r.ok ? `Exported ${r.count} ${c} ${label} parcels (Our End)` : `No ${c} ${label} parcels from our scanner yet.`, r.ok ? 'success' : 'warning');
       })
     );
     document.querySelectorAll('[data-report-courier]').forEach((b) =>
       b.addEventListener('click', () => {
+        const rType = b.getAttribute('data-report-type');
+        const isOurScanRep = rType === 'our_all_scanned' || rType === 'our_dispatch_scanned' || rType === 'our_return_scanned';
+        const dFrom = isOurScanRep && $('rep-scan-date-from') ? $('rep-scan-date-from').value : '';
+        const dTo = isOurScanRep && $('rep-scan-date-to') ? $('rep-scan-date-to').value : '';
         const r = App.CSV.exportReportCSV(App.Storage.getParcels(), {
           courier: b.getAttribute('data-report-courier'),
-          reportType: b.getAttribute('data-report-type')
+          reportType: rType,
+          dateFrom: dFrom,
+          dateTo: dTo
         });
-        toast(r.ok ? `Exported ${r.count} rows` : 'No matching rows for this report.', r.ok ? 'success' : 'warning');
+        toast(r.ok ? `Exported ${r.count} rows` : 'No matching rows for selected date/courier.', r.ok ? 'success' : 'warning');
       })
     );
+
+    // Reports Date-Wise Scan Filter Presets
+    if ($('btn-rep-scan-today')) {
+      $('btn-rep-scan-today').addEventListener('click', () => {
+        const t = App.Aging.getTodayISO();
+        if ($('rep-scan-date-from')) $('rep-scan-date-from').value = t;
+        if ($('rep-scan-date-to')) $('rep-scan-date-to').value = t;
+      });
+    }
+    if ($('btn-rep-scan-all')) {
+      $('btn-rep-scan-all').addEventListener('click', () => {
+        if ($('rep-scan-date-from')) $('rep-scan-date-from').value = '';
+        if ($('rep-scan-date-to')) $('rep-scan-date-to').value = '';
+      });
+    }
+
+    // Dashboard Quick Date-Wise Scanned Sheets Download
+    if ($('dash-scan-export-date') && !$('dash-scan-export-date').value) {
+      $('dash-scan-export-date').value = App.Aging.getTodayISO();
+    }
+    const triggerDashScanExport = (rType, label) => {
+      const selDate = $('dash-scan-export-date') ? $('dash-scan-export-date').value : '';
+      const selCourier = $('dash-scan-export-courier') ? $('dash-scan-export-courier').value : 'All';
+      const r = App.CSV.exportReportCSV(App.Storage.getParcels(), {
+        courier: selCourier,
+        reportType: rType,
+        dateFrom: selDate,
+        dateTo: selDate
+      });
+      toast(
+        r.ok
+          ? `Exported ${r.count} ${selCourier} ${label} (${selDate || 'All Dates'})`
+          : `No ${selCourier} ${label} found for ${selDate || 'All Dates'}.`,
+        r.ok ? 'success' : 'warning'
+      );
+    };
+    if ($('btn-dash-dl-return-csv')) {
+      $('btn-dash-dl-return-csv').addEventListener('click', () => triggerDashScanExport('our_return_scanned', 'return scans'));
+    }
+    if ($('btn-dash-dl-dispatch-csv')) {
+      $('btn-dash-dl-dispatch-csv').addEventListener('click', () => triggerDashScanExport('our_dispatch_scanned', 'dispatch scans'));
+    }
 
     // Custom Couriers
     $('add-courier-form').addEventListener('submit', (e) => {

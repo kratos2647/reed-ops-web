@@ -319,6 +319,7 @@
         existing.status = 'In Transit';
         existing.dispatchDate = cleanStr(input.dispatchDate, 20) || App.Aging.getTodayISO();
         existing.dispatchedAt = nowISO;
+        existing.dispatchScanned = true;
         existing.courierStatus = 'Dispatched / Processing';
         existing.updatedAt = nowISO;
         if (input.orderId && (!existing.orderId || existing.orderId.startsWith('ORD-'))) {
@@ -606,6 +607,7 @@
       parcel.status = 'In Transit';
       parcel.dispatchDate = App.Aging.getTodayISO();
       parcel.dispatchedAt = nowISO;
+      parcel.dispatchScanned = true;
       parcel.courierStatus = 'Dispatched / Processing';
       parcel.updatedAt = nowISO;
       save();
