@@ -662,7 +662,7 @@
   function parseAndImportChequeCSV(csvText, fallbackCourier, options) {
     const opts = options || {};
     const onlyAddedParcels = opts.onlyAddedParcels !== false;
-    const matrix = parseCSVText(csvText);
+    const matrix = parseDelimitedText(csvText);
     if (!matrix || matrix.length < 2) {
       return { ok: false, error: 'CSV file is empty or has no data rows.' };
     }
@@ -683,11 +683,12 @@
     const idxCourier = findCol(/^courier$|company|service/);
     const idxBank = findCol(/bank/);
     const idxCodCount = findCol(/cod\s*parcels/);
-    const idxGross = findCol(/total\s*cod\s*amount|cod.*amount|collect.*amount|original.*cod|parcel.*amount|^amount$/);
+    let idxGross = findCol(/total\s*cod\s*amount|cod.*amount|original.*cod|parcel.*amount|^amount$/);
+    if (idxGross < 0) idxGross = findCol(/collect.*amount/);
     const idxShip = findCol(/total\s*billed\s*charges|billed\s*charges|delivery.*charge|shipping|service.*charge|freight|weight.*charge|fuel|handling/);
     const idxTaxCols = findAllCols(/wht\.?it|wht\.?st|\bgst\b|sales.*tax|\bwht\b|withholding|income.*tax|\btax\b/);
     const idxRtoCols = findAllCols(/rto|return.*charge|adjustments?\s*\/?\s*deductions?|misc\s*deductions?|insurance|penalty|other.*charge/);
-    const idxNet = findCol(/net\s*cheque\s*amount|net.*payable|net.*amount|net.*received|settled.*amount|paid.*amount/);
+    const idxNet = findCol(/net\s*cheque\s*amount|net.*payable|net.*amount|net.*received|settled.*amount|paid.*amount|gross\s*collected\s*amount/);
 
     if (idxGross < 0 && idxNet < 0) {
       return { ok: false, error: 'Could not find Total COD Amount or Net Cheque Amount columns in this CSV.' };
@@ -745,7 +746,7 @@
       // If CSV is parcel-level (has CN column) and onlyAddedParcels is on, skip CNs not in our app!
       if (onlyAddedParcels && idxCn >= 0 && addedCnSet.size > 0) {
         const cn = App.Couriers.normalizeTracking(row[idxCn]);
-        if (cn && !addedCnSet.has(cn)) {
+        if (!cn || !addedCnSet.has(cn)) {
           skippedOutside++;
           continue;
         }
@@ -819,6 +820,7 @@
       };
     }
     list.forEach((g) => {
+      const noteParts = idxCn >= 0 ? [`${g.rows} matched parcels`].concat(g.metaParts) : g.metaParts;
       App.Storage.upsertSettlementByRef({
         courier: g.courier,
         refNumber: g.refNumber,
@@ -828,7 +830,7 @@
         taxDeducted: g.taxDeducted,
         rtoOtherDeduction: g.rtoOtherDeduction,
         netReceived: g.netReceived,
-        notes: g.metaParts.length ? g.metaParts.join(' • ') : `Imported Cheque CSV (${g.rows} rows)`
+        notes: noteParts.length ? noteParts.join(' • ') : `Imported Cheque CSV (${g.rows} rows)`
       });
     });
     return { ok: true, cheques: list.length, rows: rowCount, skippedOutside };
