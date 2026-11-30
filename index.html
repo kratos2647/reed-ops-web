@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>REED â€” Operations Portal</title>
+  <title>REED &mdash; Operations Portal</title>
   <meta name="description" content="REED E-Commerce Dispatch, Load/Receiving Sheets, Live Tracking (Trax Sonic & Leopards), 5d/10d SLA Alerts, and Return Scanner." />
   <meta name="theme-color" content="#1F1C18" />
   <meta name="referrer" content="no-referrer" />
@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=63" />
+  <link rel="stylesheet" href="css/styles.css?v=64" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -35,12 +35,12 @@
           <input type="password" id="inp-login-pass" class="form-input" style="height:42px;" placeholder="Password" autocomplete="current-password" />
         </div>
         <div id="lock-pin-fields">
-          <input type="password" inputmode="numeric" pattern="[0-9]*" id="inp-lock-pin" class="form-input mono" style="height:46px; text-align:center; font-size:20px; letter-spacing:0.3em;" placeholder="â€¢â€¢â€¢â€¢" maxlength="8" />
+          <input type="password" inputmode="numeric" pattern="[0-9]*" id="inp-lock-pin" class="form-input mono" style="height:46px; text-align:center; font-size:20px; letter-spacing:0.3em;" placeholder="&bull;&bull;&bull;&bull;" maxlength="8" />
         </div>
         <div id="lock-error-msg" style="color:var(--red-text); font-size:12px; font-weight:600; min-height:18px; margin-top:6px;"></div>
         <button type="submit" id="btn-lock-submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">Unlock</button>
         <div id="lock-default-hint" style="display:none; margin-top:10px; font-size:11.5px; color:var(--text-muted); background:var(--surface-muted); padding:6px 10px; border-radius:8px;">
-          Default Admin: ID <code class="mono">admin</code> â€¢ Pass <code class="mono">admin123</code>
+          Default Admin: ID <code class="mono">admin</code> &bull; Pass <code class="mono">admin123</code>
         </div>
         <button type="button" id="btn-toggle-auth-mode" class="btn btn-sm" style="display:none; width:100%; margin-top:8px;">Use Admin PIN instead</button>
       </form>
@@ -119,14 +119,14 @@
         <span style="display:inline-flex; align-items:center; gap:6px; font-weight:500;" id="sidebar-sync-status">
           <span class="live-dot"></span>Live Sync
         </span>
-        <span class="mono" style="font-size:10.5px; color:var(--text-muted);" id="sidebar-api-meta">Trax â€¢ LCS</span>
+        <span class="mono" style="font-size:10.5px; color:var(--text-muted);" id="sidebar-api-meta">Trax &bull; LCS</span>
       </div>
       <button type="button" id="btn-sidebar-logout" class="sidebar-logout-btn" style="display:none;">Switch Staff / Lock</button>
     </div>
   </aside>
 
   <!-- ======================================================================
-       Clean Breadcrumb Topbar (60px) â€” Zero Sync Timer
+       Clean Breadcrumb Topbar (60px) &mdash; Zero Sync Timer
        ====================================================================== -->
   <header class="topbar">
     <div class="topbar-left">
@@ -137,7 +137,7 @@
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         <span>Menu</span>
-        <span style="color:var(--border-strong);">â€º</span>
+        <span style="color:var(--border-strong);">&rsaquo;</span>
         <strong id="breadcrumb-current">Dashboard</strong>
       </nav>
     </div>
@@ -201,7 +201,7 @@
        ====================================================================== -->
   <main class="main-content">
     <div id="demo-banner" class="alert-strip info" style="display:none;">
-      <span><strong>Preview Data Loaded</strong> â€” Upload your Trax / Leopards sheet or click Clear to start live.</span>
+      <span><strong>Preview Data Loaded</strong> &mdash; Upload your Trax / Leopards sheet or click Clear to start live.</span>
       <div class="btn-group">
         <button type="button" id="btn-dismiss-demo" class="btn btn-sm">Keep</button>
         <button type="button" id="btn-clear-demo" class="btn btn-sm btn-danger">Clear Sample</button>
@@ -574,7 +574,7 @@
             <span id="shipper-returns-count">0</span> Returns marked "Delivered to Shipper" by courier (Not Scanned Yet)
           </div>
           <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
-            Jo return aap scan kar lein wo yahan se khud hat jayegi â€” jo scan nahi huin unhein View List se check karein ya Confirm karein.
+            Jo return aap scan kar lein wo yahan se khud hat jayegi &mdash; jo scan nahi huin unhein View List se check karein ya Confirm karein.
           </div>
         </div>
         <div class="btn-group" style="gap:6px;">
@@ -653,7 +653,7 @@
               <button type="button" class="mode-tab" data-sheet-mode="load_sheet">Load Sheet (Pending)</button>
               <button type="button" class="mode-tab" data-sheet-mode="receiving_sheet">Receiving Sheet (Processing)</button>
             </div>
-            <span class="chip chip-neutral" id="upload-format-badge">CSV â€¢ XLSX â€¢ XLS</span>
+            <span class="chip chip-neutral" id="upload-format-badge">CSV &bull; XLSX &bull; XLS</span>
           </div>
 
           <div id="upload-mode-hint" style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px;">
@@ -780,7 +780,7 @@
             </div>
 
             <div id="return-camera-stage" class="optical-stage">
-              <span class="optical-status-pill"><span class="dot dot-green"></span><span id="scanner-engine-lbl">READY â€¢ 1D OPTICAL</span></span>
+              <span class="optical-status-pill"><span class="dot dot-green"></span><span id="scanner-engine-lbl">READY &bull; 1D OPTICAL</span></span>
               <div id="return-camera-reader" style="width:100%;"></div>
               <div class="live-viewfinder-overlay" aria-hidden="true">
                 <div class="live-vf-box">
@@ -922,7 +922,7 @@
         </div>
       </div>
 
-      <!-- Our End Scanned Parcels â€” Separate Trax & Leopards Sheets (Excludes Courier-Only Updates) -->
+      <!-- Our End Scanned Parcels &mdash; Separate Trax & Leopards Sheets (Excludes Courier-Only Updates) -->
       <div class="panel" style="margin-bottom:16px;">
         <div class="panel-head">
           <div>
@@ -990,7 +990,7 @@
             <div style="padding:13px 14px; border-radius:14px; border:1px solid #ead8c4; background:#faf4ec;">
               <div style="font-size:11.5px; color:var(--warm-accent); font-weight:700;">Courier Owes You (Unpaid)</div>
               <div class="mono" id="stl-courier-owes" style="font-size:20px; font-weight:700; color:var(--warm-accent); margin-top:4px;">Rs. 0</div>
-              <div id="stl-owes-breakdown" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Trax: Rs. 0 â€¢ Leopards: Rs. 0</div>
+              <div id="stl-owes-breakdown" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
             </div>
             <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--green-border); background:var(--green-bg);">
               <div style="font-size:11.5px; color:var(--green-text); font-weight:700;">Net Received (Bank)</div>
@@ -1000,7 +1000,7 @@
             <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--red-border); background:var(--red-bg);">
               <div style="font-size:11.5px; color:var(--red-text); font-weight:700;">Total Tax &amp; Deductions</div>
               <div class="mono" id="stl-total-deductions" style="font-size:20px; font-weight:700; color:var(--red-text); margin-top:4px;">Rs. 0</div>
-              <div id="stl-deduction-breakdown" style="font-size:11px; color:var(--red-text); opacity:0.9; margin-top:2px;">0% of original â€¢ Tax: Rs. 0</div>
+              <div id="stl-deduction-breakdown" style="font-size:11px; color:var(--red-text); opacity:0.9; margin-top:2px;">0% of original &bull; Tax: Rs. 0</div>
             </div>
           </div>
 
@@ -1251,7 +1251,7 @@
                 <div class="form-field">
                   <label class="form-label" for="inp-sync-provider">Cloud Sync Provider</label>
                   <select id="inp-sync-provider" class="form-select">
-                    <option value="supabase">Supabase PostgreSQL (Free 500MB â€” Fast)</option>
+                    <option value="supabase">Supabase PostgreSQL (Free 500MB &mdash; Fast)</option>
                     <option value="google_sheets">Google Sheets Web App (Free)</option>
                     <option value="firebase">Firebase Realtime Database</option>
                   </select>
@@ -1294,7 +1294,7 @@
             <form id="api-config-form" class="form-grid" autocomplete="off">
               <div class="form-field">
                 <label class="form-label" for="inp-trax-key"><span>Trax Sonic API Key</span><span id="trax-cred-badge" class="chip chip-neutral">Not Set</span></label>
-                <input type="password" id="inp-trax-key" class="form-input mono" placeholder="Paste API Key from Sonic Portal â†’ Profile" />
+                <input type="password" id="inp-trax-key" class="form-input mono" placeholder="Paste API Key from Sonic Portal &rarr; Profile" />
               </div>
               <div class="form-grid form-grid-2">
                 <div class="form-field">
@@ -1344,7 +1344,7 @@
             <form id="security-pin-form" class="form-grid" autocomplete="off">
               <div class="form-grid form-grid-2">
                 <div class="form-field">
-                  <label class="form-label" for="inp-sec-pin">Admin PIN (4â€“8 digits)</label>
+                  <label class="form-label" for="inp-sec-pin">Admin PIN (4&ndash;8 digits)</label>
                   <input type="password" inputmode="numeric" pattern="[0-9]*" id="inp-sec-pin" class="form-input mono" placeholder="e.g. 4829" maxlength="8" />
                 </div>
                 <div class="form-field">
@@ -1494,8 +1494,8 @@
     <div class="drawer-panel">
       <div class="drawer-head">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span class="mono" style="font-size:15px; font-weight:700; color:var(--text-primary);" id="drawer-cn">â€”</span>
-          <span class="chip chip-neutral" id="drawer-courier-chip">â€”</span>
+          <span class="mono" style="font-size:15px; font-weight:700; color:var(--text-primary);" id="drawer-cn">&mdash;</span>
+          <span class="chip chip-neutral" id="drawer-courier-chip">&mdash;</span>
         </div>
         <button type="button" id="btn-close-drawer" class="btn btn-sm">Close</button>
       </div>
@@ -1506,10 +1506,10 @@
         <div class="drawer-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <span class="form-label" style="margin:0;">Consignee &amp; Route</span>
-            <span class="mono" style="font-size:11px; color:var(--text-muted);" id="drawer-route-tag">â€”</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);" id="drawer-route-tag">&mdash;</span>
           </div>
-          <div style="font-weight:600; font-size:14px;" id="drawer-client-name">â€”</div>
-          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;" id="drawer-client-sub">â€”</div>
+          <div style="font-weight:600; font-size:14px;" id="drawer-client-name">&mdash;</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;" id="drawer-client-sub">&mdash;</div>
           <div id="drawer-contact-btns" class="btn-group" style="margin-top:10px;"></div>
         </div>
 
@@ -1533,7 +1533,7 @@
       <div class="drawer-foot">
         <div class="btn-group">
           <button type="button" id="btn-drawer-refresh" class="btn btn-sm btn-primary">Refresh Live</button>
-          <a id="drawer-official-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Official Site â†—</a>
+          <a id="drawer-official-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Official Site &nearr;</a>
         </div>
         <div class="btn-group">
           <button type="button" id="btn-drawer-deliver" class="btn btn-sm" style="display:none;">Delivered</button>
@@ -1639,7 +1639,7 @@
       <form id="admin-pin-form" autocomplete="off">
         <div class="modal-body">
           <p id="admin-pin-prompt-text" style="margin-top:0; font-size:12.5px; color:var(--text-secondary);">Confirm protected action with Admin PIN.</p>
-          <input type="password" inputmode="numeric" pattern="[0-9]*" id="inp-admin-verify-pin" class="form-input mono" style="height:44px; text-align:center; font-size:18px; letter-spacing:0.3em;" placeholder="â€¢â€¢â€¢â€¢" maxlength="8" required />
+          <input type="password" inputmode="numeric" pattern="[0-9]*" id="inp-admin-verify-pin" class="form-input mono" style="height:44px; text-align:center; font-size:18px; letter-spacing:0.3em;" placeholder="&bull;&bull;&bull;&bull;" maxlength="8" required />
           <div id="admin-pin-error" style="color:var(--red-text); font-size:12px; font-weight:600; min-height:16px; margin-top:6px;"></div>
         </div>
         <div class="modal-foot">
@@ -1649,15 +1649,15 @@
     </div>
   </div>
 
-  <script src="js/security.js?v=63"></script>
-  <script src="js/couriers.js?v=63"></script>
-  <script src="js/aging.js?v=63"></script>
-  <script src="js/audio.js?v=63"></script>
-  <script src="js/storage.js?v=63"></script>
-  <script src="js/cloud-sync.js?v=63"></script>
-  <script src="js/tracking-api.js?v=63"></script>
-  <script src="js/csv.js?v=63"></script>
-  <script src="js/scanner.js?v=63"></script>
-  <script src="js/app.js?v=63"></script>
+  <script src="js/security.js?v=64"></script>
+  <script src="js/couriers.js?v=64"></script>
+  <script src="js/aging.js?v=64"></script>
+  <script src="js/audio.js?v=64"></script>
+  <script src="js/storage.js?v=64"></script>
+  <script src="js/cloud-sync.js?v=64"></script>
+  <script src="js/tracking-api.js?v=64"></script>
+  <script src="js/csv.js?v=64"></script>
+  <script src="js/scanner.js?v=64"></script>
+  <script src="js/app.js?v=64"></script>
 </body>
 </html>
