@@ -37,6 +37,7 @@
       },
       customCouriers: [],
       deletedIds: [],
+      settlements: [],
       parcels: []
     };
   }
@@ -248,6 +249,7 @@
           settings: Object.assign({ bilingualUr: false, browserNotifEnabled: false }, parsed.settings || {}),
           customCouriers: Array.isArray(parsed.customCouriers) ? parsed.customCouriers : [],
           deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+          settlements: Array.isArray(parsed.settlements) ? parsed.settlements : [],
           parcels: parsed.parcels
         };
         if (enforceManualReturnRule(state.parcels)) {
@@ -281,6 +283,7 @@
     }
     if (Array.isArray(patch.customCouriers)) s.customCouriers = patch.customCouriers;
     if (Array.isArray(patch.deletedIds)) s.deletedIds = patch.deletedIds;
+    if (Array.isArray(patch.settlements)) s.settlements = patch.settlements;
     if (patch.isSampleData !== undefined) s.isSampleData = Boolean(patch.isSampleData);
     save(!healed);
     return s;
@@ -869,12 +872,71 @@
     return { count: targets.length };
   }
 
+  function getSettlements() {
+    const s = getState();
+    if (!Array.isArray(s.settlements)) s.settlements = [];
+    return s.settlements;
+  }
+
+  function addSettlement(input) {
+    const s = getState();
+    if (!Array.isArray(s.settlements)) s.settlements = [];
+    const grossCod = Math.max(0, Number(input.grossCod) || 0);
+    const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
+    const taxDeducted = Math.max(0, Number(input.taxDeducted) || 0);
+    const rtoOtherDeduction = Math.max(0, Number(input.rtoOtherDeduction) || 0);
+    let netReceived = Number(input.netReceived);
+    if (isNaN(netReceived) || input.netReceived === '' || input.netReceived === null || input.netReceived === undefined) {
+      netReceived = Math.max(0, grossCod - (shippingFee + taxDeducted + rtoOtherDeduction));
+    }
+    netReceived = Math.max(0, netReceived);
+    const totalDeduction = Math.max(0, grossCod - netReceived);
+    const nowISO = new Date().toISOString();
+    const rec = {
+      id: 'stl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      courier: cleanStr(input.courier || 'Trax', 40),
+      date: cleanStr(input.date, 20) || App.Aging.getTodayISO(),
+      refNumber: cleanStr(input.refNumber, 60),
+      grossCod: Math.round(grossCod),
+      shippingFee: Math.round(shippingFee),
+      taxDeducted: Math.round(taxDeducted),
+      rtoOtherDeduction: Math.round(rtoOtherDeduction),
+      totalDeduction: Math.round(totalDeduction),
+      netReceived: Math.round(netReceived),
+      notes: cleanStr(input.notes, 200),
+      createdAt: nowISO,
+      updatedAt: nowISO
+    };
+    s.settlements.unshift(rec);
+    save();
+    audit('SETTLEMENT_ADD', `${rec.courier} settlement Rs.${rec.netReceived} (Gross Rs.${rec.grossCod}, Ded Rs.${rec.totalDeduction})`);
+    return { ok: true, settlement: rec };
+  }
+
+  function deleteSettlement(id) {
+    const s = getState();
+    if (!Array.isArray(s.settlements)) return false;
+    const before = s.settlements.length;
+    s.settlements = s.settlements.filter((x) => x.id !== id);
+    if (s.settlements.length !== before) {
+      if (!Array.isArray(s.deletedIds)) s.deletedIds = [];
+      s.deletedIds.push(id);
+      save();
+      audit('SETTLEMENT_DEL', `Deleted settlement ${id}`);
+      return true;
+    }
+    return false;
+  }
+
   App.Storage = {
     load,
     save,
     applySyncedState,
     getState,
     getParcels,
+    getSettlements,
+    addSettlement,
+    deleteSettlement,
     findByTracking,
     findById,
     addParcel,

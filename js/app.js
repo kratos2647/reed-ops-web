@@ -809,7 +809,87 @@
       .join('');
   }
 
+  function renderSettlementsSection(parcels) {
+    if (!$('settlement-tracker-panel') || !App.Storage.getSettlements) return;
+    const settlements = App.Storage.getSettlements();
+    const fmt = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString();
+
+    let totalDelCod = 0;
+    let totalDelCount = 0;
+    const delCodByCourier = {};
+    (parcels || []).forEach((p) => {
+      if (p.status === 'Delivered') {
+        const amt = Number(p.codAmount) || 0;
+        const c = String(p.courier || 'Other');
+        totalDelCod += amt;
+        totalDelCount++;
+        delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
+      }
+    });
+
+    let totalSettledGross = 0;
+    let totalNetReceived = 0;
+    let totalDeductions = 0;
+    let totalTax = 0;
+    let totalShipping = 0;
+    let totalRtoFee = 0;
+    const settledGrossByCourier = {};
+    settlements.forEach((s) => {
+      const c = String(s.courier || 'Other');
+      totalSettledGross += Number(s.grossCod) || 0;
+      totalNetReceived += Number(s.netReceived) || 0;
+      totalDeductions += Number(s.totalDeduction) || 0;
+      totalTax += Number(s.taxDeducted) || 0;
+      totalShipping += Number(s.shippingFee) || 0;
+      totalRtoFee += Number(s.rtoOtherDeduction) || 0;
+      settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
+    });
+
+    const traxOwes = Math.max(0, (delCodByCourier.Trax || 0) - (settledGrossByCourier.Trax || 0));
+    const lcsOwes = Math.max(0, (delCodByCourier.Leopards || 0) - (settledGrossByCourier.Leopards || 0));
+    const totalOwes = Math.max(0, totalDelCod - totalSettledGross);
+    const dedPct = totalSettledGross > 0 ? ((totalDeductions / totalSettledGross) * 100).toFixed(1) : '0.0';
+
+    if ($('stl-gross-delivered')) $('stl-gross-delivered').textContent = fmt(totalDelCod);
+    if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount} delivered parcels`;
+    if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
+    if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
+    if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
+    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(totalSettledGross)}`;
+    if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
+    if ($('stl-deduction-breakdown')) {
+      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
+    }
+
+    const tbody = $('settlements-tbody');
+    if (!tbody) return;
+    if (!settlements.length) {
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--text-muted);">No settlements recorded yet. Add your first Trax or Leopards payout above.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = settlements
+      .map((s) => {
+        const pct = s.grossCod > 0 ? ((s.totalDeduction / s.grossCod) * 100).toFixed(1) + '%' : '0%';
+        return `
+          <tr>
+            <td class="mono">${esc(s.date || '—')}</td>
+            <td><strong>${esc(s.courier)}</strong></td>
+            <td class="mono">${esc(s.refNumber || '—')}</td>
+            <td class="mono">${fmt(s.grossCod)}</td>
+            <td class="mono">${fmt(s.shippingFee)}</td>
+            <td class="mono" style="color:var(--red-text);">${fmt(s.taxDeducted)}</td>
+            <td class="mono">${fmt(s.rtoOtherDeduction)}</td>
+            <td class="mono" style="color:var(--red-text); font-weight:600;">${fmt(s.totalDeduction)} <span style="font-size:10.5px; opacity:0.8;">(${pct})</span></td>
+            <td class="mono" style="color:var(--green-text); font-weight:700;">${fmt(s.netReceived)}</td>
+            <td><button type="button" class="btn btn-sm btn-danger" data-del-settlement="${esc(s.id)}">×</button></td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
   function renderReportsExtras(parcels) {
+    renderSettlementsSection(parcels);
     const codBody = $('cod-recon-tbody');
     if (codBody) {
       const byCourier = {};
@@ -2417,6 +2497,96 @@
         toast(r.ok ? `Exported ${r.count} rows` : 'No matching rows for selected date/courier.', r.ok ? 'success' : 'warning');
       })
     );
+
+    // COD Settlement Form, Auto-Calculation, Fill Owes You & CSV Export
+    if ($('stl-date') && !$('stl-date').value) {
+      $('stl-date').value = App.Aging.getTodayISO();
+    }
+    const updateStlPreview = (fromNet) => {
+      const gross = Math.max(0, Number($('stl-gross') && $('stl-gross').value) || 0);
+      const ship = Math.max(0, Number($('stl-shipping') && $('stl-shipping').value) || 0);
+      const tax = Math.max(0, Number($('stl-tax') && $('stl-tax').value) || 0);
+      const rto = Math.max(0, Number($('stl-rto-fee') && $('stl-rto-fee').value) || 0);
+      const netEl = $('stl-net');
+      let net = netEl && netEl.value !== '' ? Math.max(0, Number(netEl.value) || 0) : Math.max(0, gross - (ship + tax + rto));
+      if (!fromNet && netEl && (ship > 0 || tax > 0 || rto > 0)) {
+        net = Math.max(0, gross - (ship + tax + rto));
+        netEl.value = Math.round(net);
+      }
+      const cut = Math.max(0, gross - net);
+      const pct = gross > 0 ? ((cut / gross) * 100).toFixed(1) : '0.0';
+      if ($('stl-live-calc-preview')) {
+        $('stl-live-calc-preview').textContent = gross > 0
+          ? `Total Deduction from Original COD: Rs. ${Math.round(cut).toLocaleString()} (${pct}%) • Net Received: Rs. ${Math.round(net).toLocaleString()}`
+          : 'Enter Original COD & deductions or Net Received to see exact % cut';
+      }
+    };
+    ['stl-gross', 'stl-shipping', 'stl-tax', 'stl-rto-fee'].forEach((id) => {
+      if ($(id)) $(id).addEventListener('input', () => updateStlPreview(false));
+    });
+    if ($('stl-net')) $('stl-net').addEventListener('input', () => updateStlPreview(true));
+
+    if ($('btn-stl-fill-owes')) {
+      $('btn-stl-fill-owes').addEventListener('click', () => {
+        const c = $('stl-courier') ? $('stl-courier').value : 'Trax';
+        const delCod = App.Storage.getParcels()
+          .filter((p) => p.status === 'Delivered' && String(p.courier || '').toLowerCase() === c.toLowerCase())
+          .reduce((acc, p) => acc + (Number(p.codAmount) || 0), 0);
+        const settledGross = App.Storage.getSettlements()
+          .filter((s) => String(s.courier || '').toLowerCase() === c.toLowerCase())
+          .reduce((acc, s) => acc + (Number(s.grossCod) || 0), 0);
+        const owes = Math.max(0, Math.round(delCod - settledGross));
+        if ($('stl-gross')) $('stl-gross').value = owes;
+        updateStlPreview(false);
+        toast(`Filled ${c} unpaid COD: Rs. ${owes.toLocaleString()}`, 'info');
+      });
+    }
+
+    if ($('settlement-entry-form')) {
+      $('settlement-entry-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const gross = Number($('stl-gross').value) || 0;
+        if (gross <= 0) return toast('Enter Original COD amount greater than 0.', 'warning');
+        App.Storage.addSettlement({
+          courier: $('stl-courier').value,
+          date: $('stl-date').value || App.Aging.getTodayISO(),
+          refNumber: $('stl-ref').value.trim(),
+          grossCod: gross,
+          shippingFee: Number($('stl-shipping').value) || 0,
+          taxDeducted: Number($('stl-tax').value) || 0,
+          rtoOtherDeduction: Number($('stl-rto-fee').value) || 0,
+          netReceived: $('stl-net').value !== '' ? Number($('stl-net').value) : undefined
+        });
+        $('stl-ref').value = '';
+        $('stl-gross').value = '';
+        $('stl-shipping').value = '';
+        $('stl-tax').value = '';
+        $('stl-rto-fee').value = '';
+        $('stl-net').value = '';
+        updateStlPreview(false);
+        renderAll();
+        toast('Settlement saved & synced!', 'success');
+      });
+    }
+
+    if ($('settlements-tbody')) {
+      $('settlements-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-settlement]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-del-settlement');
+        if (!global.confirm('Delete this settlement record?')) return;
+        App.Storage.deleteSettlement(id);
+        renderAll();
+        toast('Settlement deleted.', 'warning');
+      });
+    }
+
+    if ($('btn-export-settlements-csv')) {
+      $('btn-export-settlements-csv').addEventListener('click', () => {
+        const r = App.CSV.exportSettlementsCSV(App.Storage.getSettlements());
+        toast(r.ok ? `Exported ${r.count} settlements` : 'No settlements recorded yet.', r.ok ? 'success' : 'warning');
+      });
+    }
 
     // Reports Date-Wise Scan Filter Presets
     if ($('btn-rep-scan-today')) {

@@ -591,6 +591,17 @@
       }
 
       const mergedCouriers = mergeCouriers(localState.customCouriers, remoteState ? remoteState.customCouriers : []);
+      const mergeSettlements = (loc, rem) => {
+        const map = new Map();
+        [...(Array.isArray(rem) ? rem : []), ...(Array.isArray(loc) ? loc : [])].forEach((x) => {
+          if (!x || !x.id || delSet.has(x.id)) return;
+          const prev = map.get(x.id);
+          if (!prev || String(x.updatedAt || '') >= String(prev.updatedAt || '')) map.set(x.id, x);
+        });
+        return Array.from(map.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      };
+      const mergedSettlements = reason === 'host_wipe' ? [] : mergeSettlements(localState.settlements, remoteState ? remoteState.settlements : []);
+      const settlementsChanged = JSON.stringify(mergedSettlements) !== JSON.stringify(localState.settlements || []);
       const isStillSample = reason === 'host_wipe' ? false : Boolean(localState.isSampleData && (!remoteState || remoteState.isSampleData));
       const settingsChanged =
         reason === 'host_wipe'
@@ -600,7 +611,7 @@
           : false;
       const mergedShared = getLocalSharedSettings();
       const mergedFp = computeFingerprint(mergedParcels, mergedDeleted, mergedCouriers, mergedShared);
-      const localParcelsChanged = mergedFp !== localFpBefore;
+      const localParcelsChanged = mergedFp !== localFpBefore || settlementsChanged;
       const localChanged = localParcelsChanged || settingsChanged;
 
       if (localParcelsChanged) {
@@ -608,6 +619,7 @@
           parcels: mergedParcels,
           customCouriers: mergedCouriers,
           deletedIds: mergedDeleted,
+          settlements: mergedSettlements,
           isSampleData: isStillSample
         });
       }
@@ -616,6 +628,7 @@
       const needsRemotePush =
         !remoteState ||
         mergedFp !== remoteFp ||
+        settlementsChanged ||
         pushedOnEntry ||
         reason === 'manual' ||
         reason === 'auto_push' ||
@@ -631,6 +644,7 @@
           isSampleData: isStillSample,
           customCouriers: mergedCouriers,
           deletedIds: mergedDeleted,
+          settlements: mergedSettlements,
           sharedSettings: mergedShared,
           parcels: mergedParcels
         };

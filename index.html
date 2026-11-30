@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=52" />
+  <link rel="stylesheet" href="css/styles.css?v=53" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -964,6 +964,112 @@
         </div>
       </div>
 
+      <!-- COD Settlement, Courier Owes You & Tax / Deductions Tracker -->
+      <div class="panel" id="settlement-tracker-panel" style="margin-bottom:16px;">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">COD Settlement, Courier Owes You &amp; Tax / Deductions</h2>
+            <p class="panel-sub" style="margin:2px 0 0;">Courier ke zimay baqi COD, received bank payouts, aur original amount se tax / shipping deductions track karein</p>
+          </div>
+          <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export Settlement CSV</button>
+        </div>
+        <div class="panel-body">
+          <!-- 4 Financial Summary Cards -->
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-bottom:14px;">
+            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--bg-subtle);">
+              <div style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Original Delivered COD</div>
+              <div class="mono" id="stl-gross-delivered" style="font-size:20px; font-weight:700; color:var(--text-primary); margin-top:4px;">Rs. 0</div>
+              <div id="stl-gross-sub" style="font-size:11px; color:var(--text-muted); margin-top:2px;">0 delivered parcels</div>
+            </div>
+            <div style="padding:13px 14px; border-radius:14px; border:1px solid #ead8c4; background:#faf4ec;">
+              <div style="font-size:11.5px; color:var(--warm-accent); font-weight:700;">Courier Owes You (Unpaid)</div>
+              <div class="mono" id="stl-courier-owes" style="font-size:20px; font-weight:700; color:var(--warm-accent); margin-top:4px;">Rs. 0</div>
+              <div id="stl-owes-breakdown" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Trax: Rs. 0 • Leopards: Rs. 0</div>
+            </div>
+            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--green-border); background:var(--green-bg);">
+              <div style="font-size:11.5px; color:var(--green-text); font-weight:700;">Net Received (Bank)</div>
+              <div class="mono" id="stl-net-received" style="font-size:20px; font-weight:700; color:var(--green-text); margin-top:4px;">Rs. 0</div>
+              <div id="stl-settled-gross-sub" style="font-size:11px; color:var(--green-text); opacity:0.85; margin-top:2px;">Settled Gross: Rs. 0</div>
+            </div>
+            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--red-border); background:var(--red-bg);">
+              <div style="font-size:11.5px; color:var(--red-text); font-weight:700;">Total Tax &amp; Deductions</div>
+              <div class="mono" id="stl-total-deductions" style="font-size:20px; font-weight:700; color:var(--red-text); margin-top:4px;">Rs. 0</div>
+              <div id="stl-deduction-breakdown" style="font-size:11px; color:var(--red-text); opacity:0.9; margin-top:2px;">0% of original • Tax: Rs. 0</div>
+            </div>
+          </div>
+
+          <!-- Log New Courier Settlement Form -->
+          <form id="settlement-entry-form" autocomplete="off" style="padding:14px; border-radius:14px; border:1px solid var(--border-subtle); background:#ffffff; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <strong style="font-size:13px; color:var(--text-primary);">Record Courier Settlement / Payout</strong>
+              <button type="button" id="btn-stl-fill-owes" class="btn btn-sm">Fill Unpaid COD</button>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+              <div class="form-field">
+                <label class="form-label" for="stl-courier">Courier</label>
+                <select id="stl-courier" class="form-select" style="height:36px;">
+                  <option value="Trax">Trax</option>
+                  <option value="Leopards">Leopards</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-date">Settlement Date</label>
+                <input type="date" id="stl-date" class="form-input" style="height:36px;" required />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-ref">Invoice / Bank Ref #</label>
+                <input type="text" id="stl-ref" class="form-input mono" style="height:36px;" placeholder="e.g. INV-1130" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-gross">Original COD (Rs.)</label>
+                <input type="number" id="stl-gross" class="form-input mono" style="height:36px;" min="0" placeholder="e.g. 50000" required />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-shipping">Shipping Fee (Rs.)</label>
+                <input type="number" id="stl-shipping" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-tax">Tax Deducted (Rs.)</label>
+                <input type="number" id="stl-tax" class="form-input mono" style="height:36px;" min="0" placeholder="WHT / GST" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-rto-fee">RTO / Other (Rs.)</label>
+                <input type="number" id="stl-rto-fee" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="stl-net">Net Received (Rs.)</label>
+                <input type="number" id="stl-net" class="form-input mono" style="height:36px;" min="0" placeholder="Auto or actual" />
+              </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:10px;">
+              <span id="stl-live-calc-preview" style="font-size:12px; font-weight:600; color:var(--text-secondary);">Enter Original COD &amp; deductions or Net Received to see exact % cut</span>
+              <button type="submit" class="btn btn-sm btn-primary" style="height:36px; padding:0 16px;">Save Settlement</button>
+            </div>
+          </form>
+
+          <!-- Settlement History Ledger -->
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Courier</th>
+                  <th>Ref #</th>
+                  <th>Original COD</th>
+                  <th>Shipping</th>
+                  <th>Tax</th>
+                  <th>RTO / Other</th>
+                  <th>Total Cut</th>
+                  <th>Net Received</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="settlements-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- COD Cash Reconciliation & Courier Claims Summary -->
       <div class="panel" style="margin-bottom:16px;">
         <div class="panel-head">
@@ -1478,15 +1584,15 @@
     </div>
   </div>
 
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
-  <script src="js/=52"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
+  <script src="js/=53"></script>
 </body>
 </html>

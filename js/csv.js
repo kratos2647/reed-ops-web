@@ -659,6 +659,43 @@
     return { ok: true, count: filtered.length, filename };
   }
 
+  function exportSettlementsCSV(settlements) {
+    if (!Array.isArray(settlements) || settlements.length === 0) return { ok: false, count: 0 };
+    const today = App.Aging.getTodayISO();
+    const headers = [
+      'Date',
+      'Courier',
+      'Ref / Invoice #',
+      'Original COD (Rs.)',
+      'Shipping Fee (Rs.)',
+      'Tax Deducted (Rs.)',
+      'RTO / Other Deductions (Rs.)',
+      'Total Deduction (Rs.)',
+      'Deduction %',
+      'Net Received (Rs.)',
+      'Notes'
+    ];
+    const rows = settlements.map((s) => {
+      const pct = s.grossCod > 0 ? ((s.totalDeduction / s.grossCod) * 100).toFixed(1) + '%' : '0%';
+      return [
+        s.date || '',
+        s.courier || '',
+        s.refNumber || '',
+        s.grossCod || 0,
+        s.shippingFee || 0,
+        s.taxDeducted || 0,
+        s.rtoOtherDeduction || 0,
+        s.totalDeduction || 0,
+        pct,
+        s.netReceived || 0,
+        s.notes || ''
+      ];
+    });
+    const filename = `virsa_cod_settlements_${today}.csv`;
+    triggerDownload(filename, toCSVString(headers, rows), 'text/csv;charset=utf-8;');
+    return { ok: true, count: settlements.length, filename };
+  }
+
   function exportAuditLogCSV(auditRows) {
     if (!Array.isArray(auditRows) || auditRows.length === 0) return { ok: false, count: 0 };
     const today = App.Aging.getTodayISO();
@@ -712,6 +749,7 @@
     parseDispatchCSV,
     parseSpreadsheetFile,
     exportReportCSV,
+    exportSettlementsCSV,
     exportAuditLogCSV,
     downloadSampleTemplateCSV: downloadTraxSampleCSV,
     downloadTraxSampleCSV,
