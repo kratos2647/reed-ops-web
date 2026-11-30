@@ -2581,6 +2581,52 @@
       });
     }
 
+    if ($('btn-fetch-cheques-api')) {
+      $('btn-fetch-cheques-api').addEventListener('click', async () => {
+        const btn = $('btn-fetch-cheques-api');
+        if (!App.TrackingAPI || !App.TrackingAPI.fetchChequeSettlements) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Fetching Cheques...';
+        try {
+          const r = await App.TrackingAPI.fetchChequeSettlements((msg) => {
+            btn.textContent = msg;
+          });
+          renderAll();
+          if (r.chequesSaved > 0) {
+            toast(`Fetched ${r.chequesSaved} cheque(s) from ${r.paidParcelsFound} paid parcels!`, 'success');
+          } else if (r.errors && r.errors.length) {
+            toast(`Checked ${r.parcelsChecked} parcels. ${r.errors[0]}`, 'warning');
+          } else {
+            toast(`Checked ${r.parcelsChecked} parcels — no paid cheques returned by courier API yet.`, 'info');
+          }
+        } catch (err) {
+          toast(`Cheque fetch failed: ${err.message || err}`, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      });
+    }
+
+    if ($('inp-import-cheque-csv')) {
+      $('inp-import-cheque-csv').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const fallback = $('stl-courier') ? $('stl-courier').value : '';
+          const res = App.CSV.parseAndImportChequeCSV(text, fallback);
+          if (!res.ok) return toast(res.error || 'Could not import cheque CSV.', 'warning');
+          renderAll();
+          toast(`Imported ${res.cheques} cheque(s) from ${res.rows} rows!`, 'success');
+        } catch (err) {
+          toast(`Import error: ${err.message || err}`, 'error');
+        }
+      });
+    }
+
     if ($('btn-export-settlements-csv')) {
       $('btn-export-settlements-csv').addEventListener('click', () => {
         const r = App.CSV.exportSettlementsCSV(App.Storage.getSettlements());

@@ -659,6 +659,96 @@
     return { ok: true, count: filtered.length, filename };
   }
 
+  function parseAndImportChequeCSV(csvText, fallbackCourier) {
+    const matrix = parseCSVText(csvText);
+    if (!matrix || matrix.length < 2) {
+      return { ok: false, error: 'CSV file is empty or has no data rows.' };
+    }
+    const headers = matrix[0].map((h) => String(h || '').trim().toLowerCase());
+    const findCol = (regex) => headers.findIndex((h) => regex.test(h));
+
+    const idxRef = findCol(/cheque|check|cpr|invoice|payout|voucher|ref/);
+    const idxDate = findCol(/cheque.*date|payment.*date|invoice.*date|settled.*date|date/);
+    const idxCourier = findCol(/^courier$|company|service/);
+    const idxGross = findCol(/cod.*amount|collect.*amount|gross|original.*cod|parcel.*amount|^amount$/);
+    const idxShip = findCol(/delivery.*charge|shipping|service.*charge|freight|weight.*charge|fuel|handling/);
+    const idxTax = findCol(/\bgst\b|sales.*tax|\bwht\b|withholding|income.*tax|\btax\b/);
+    const idxRto = findCol(/rto|return.*charge|deduction|penalty|other.*charge|adjustment/);
+    const idxNet = findCol(/net.*payable|net.*amount|net.*received|payable|settled.*amount|paid.*amount/);
+
+    if (idxGross < 0 && idxNet < 0) {
+      return { ok: false, error: 'Could not find COD Amount or Net Payable columns in this CSV.' };
+    }
+
+    const num = (v) => {
+      const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, ''));
+      return isNaN(n) ? 0 : n;
+    };
+
+    const fullHeaderStr = headers.join(' ');
+    const detectedCourier =
+      fallbackCourier ||
+      (/leopard|lcs|cpr|packet/.test(fullHeaderStr) ? 'Leopards' : /trax|sonic/.test(fullHeaderStr) ? 'Trax' : 'Trax');
+
+    const groups = {};
+    let rowCount = 0;
+    for (let r = 1; r < matrix.length; r++) {
+      const row = matrix[r];
+      if (!row || row.every((c) => !String(c || '').trim())) continue;
+      const gross = idxGross >= 0 ? num(row[idxGross]) : 0;
+      const netRaw = idxNet >= 0 ? num(row[idxNet]) : 0;
+      const ship = idxShip >= 0 ? num(row[idxShip]) : 0;
+      const tax = idxTax >= 0 ? num(row[idxTax]) : 0;
+      const rto = idxRto >= 0 ? num(row[idxRto]) : 0;
+      if (gross <= 0 && netRaw <= 0 && ship <= 0 && tax <= 0) continue;
+
+      rowCount++;
+      const courier = idxCourier >= 0 && row[idxCourier] ? String(row[idxCourier]).trim() : detectedCourier;
+      const dateStr = idxDate >= 0 && row[idxDate] ? String(row[idxDate]).trim().slice(0, 10) : App.Aging.getTodayISO();
+      const ref = idxRef >= 0 && row[idxRef] ? String(row[idxRef]).trim() : `CSV-${courier.slice(0, 3).toUpperCase()}-${dateStr}`;
+      const key = `${courier.toLowerCase()}|${ref.toLowerCase()}`;
+      if (!groups[key]) {
+        groups[key] = {
+          courier,
+          refNumber: ref,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : App.Aging.getTodayISO(),
+          grossCod: 0,
+          shippingFee: 0,
+          taxDeducted: 0,
+          rtoOtherDeduction: 0,
+          netReceived: 0,
+          rows: 0
+        };
+      }
+      const g = groups[key];
+      const finalGross = gross > 0 ? gross : netRaw + ship + tax + rto;
+      const finalNet = netRaw > 0 ? netRaw : Math.max(0, finalGross - (ship + tax + rto));
+      g.grossCod += finalGross;
+      g.shippingFee += ship;
+      g.taxDeducted += tax;
+      g.rtoOtherDeduction += rto;
+      g.netReceived += finalNet;
+      g.rows++;
+    }
+
+    const list = Object.values(groups);
+    if (!list.length) return { ok: false, error: 'No valid cheque/settlement rows found in CSV.' };
+    list.forEach((g) => {
+      App.Storage.upsertSettlementByRef({
+        courier: g.courier,
+        refNumber: g.refNumber,
+        date: g.date,
+        grossCod: g.grossCod,
+        shippingFee: g.shippingFee,
+        taxDeducted: g.taxDeducted,
+        rtoOtherDeduction: g.rtoOtherDeduction,
+        netReceived: g.netReceived,
+        notes: `Imported from Cheque CSV (${g.rows} rows)`
+      });
+    });
+    return { ok: true, cheques: list.length, rows: rowCount };
+  }
+
   function exportSettlementsCSV(settlements) {
     if (!Array.isArray(settlements) || settlements.length === 0) return { ok: false, count: 0 };
     const today = App.Aging.getTodayISO();
@@ -749,6 +839,7 @@
     parseDispatchCSV,
     parseSpreadsheetFile,
     exportReportCSV,
+    parseAndImportChequeCSV,
     exportSettlementsCSV,
     exportAuditLogCSV,
     downloadSampleTemplateCSV: downloadTraxSampleCSV,

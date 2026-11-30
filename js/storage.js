@@ -913,6 +913,45 @@
     return { ok: true, settlement: rec };
   }
 
+  function upsertSettlementByRef(input) {
+    const s = getState();
+    if (!Array.isArray(s.settlements)) s.settlements = [];
+    const courier = cleanStr(input.courier || 'Trax', 40);
+    const ref = cleanStr(input.refNumber || '', 60);
+    if (ref) {
+      const idx = s.settlements.findIndex(
+        (x) =>
+          String(x.courier || '').toLowerCase() === courier.toLowerCase() &&
+          String(x.refNumber || '').toLowerCase() === ref.toLowerCase()
+      );
+      if (idx >= 0) {
+        const grossCod = Math.max(0, Number(input.grossCod) || 0);
+        const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
+        const taxDeducted = Math.max(0, Number(input.taxDeducted) || 0);
+        const rtoOtherDeduction = Math.max(0, Number(input.rtoOtherDeduction) || 0);
+        let netReceived = Number(input.netReceived);
+        if (isNaN(netReceived) || input.netReceived === '' || input.netReceived === null || input.netReceived === undefined) {
+          netReceived = Math.max(0, grossCod - (shippingFee + taxDeducted + rtoOtherDeduction));
+        }
+        const nowISO = new Date().toISOString();
+        s.settlements[idx] = Object.assign({}, s.settlements[idx], {
+          date: cleanStr(input.date, 20) || s.settlements[idx].date || App.Aging.getTodayISO(),
+          grossCod: Math.round(grossCod),
+          shippingFee: Math.round(shippingFee),
+          taxDeducted: Math.round(taxDeducted),
+          rtoOtherDeduction: Math.round(rtoOtherDeduction),
+          totalDeduction: Math.round(Math.max(0, grossCod - Math.max(0, netReceived))),
+          netReceived: Math.round(Math.max(0, netReceived)),
+          notes: cleanStr(input.notes || s.settlements[idx].notes, 200),
+          updatedAt: nowISO
+        });
+        save();
+        return { ok: true, updated: true, settlement: s.settlements[idx] };
+      }
+    }
+    return addSettlement(input);
+  }
+
   function deleteSettlement(id) {
     const s = getState();
     if (!Array.isArray(s.settlements)) return false;
@@ -936,6 +975,7 @@
     getParcels,
     getSettlements,
     addSettlement,
+    upsertSettlementByRef,
     deleteSettlement,
     findByTracking,
     findById,

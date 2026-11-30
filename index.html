@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=53" />
+  <link rel="stylesheet" href="css/styles.css?v=54" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -971,7 +971,12 @@
             <h2 class="panel-title">COD Settlement, Courier Owes You &amp; Tax / Deductions</h2>
             <p class="panel-sub" style="margin:2px 0 0;">Courier ke zimay baqi COD, received bank payouts, aur original amount se tax / shipping deductions track karein</p>
           </div>
-          <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export Settlement CSV</button>
+          <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btn-fetch-cheques-api" class="btn btn-sm btn-primary">Fetch Cheques (API)</button>
+            <label for="inp-import-cheque-csv" class="btn btn-sm" style="cursor:pointer; display:inline-flex; align-items:center;">Import Cheque CSV</label>
+            <input type="file" id="inp-import-cheque-csv" accept=".csv,.txt" class="sr-only" />
+            <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export Settlement CSV</button>
+          </div>
         </div>
         <div class="panel-body">
           <!-- 4 Financial Summary Cards -->
@@ -1584,15 +1589,15 @@
     </div>
   </div>
 
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
-  <script src="js/=53"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
+  <script src="js/=54"></script>
 </body>
 </html>
