@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=64" />
+  <link rel="stylesheet" href="css/styles.css?v=65" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -965,136 +965,89 @@
       </div>
 
       <!-- COD Settlement, Courier Owes You & Tax / Deductions Tracker -->
-      <div class="panel" id="settlement-tracker-panel" style="margin-bottom:16px;">
-        <div class="panel-head">
+      <div class="panel stl-panel" id="settlement-tracker-panel" style="margin-bottom:18px;">
+        <div class="panel-head stl-panel-head">
           <div>
-            <h2 class="panel-title">COD Settlement, Courier Owes You &amp; Tax / Deductions</h2>
-            <p class="panel-sub" style="margin:2px 0 0;">Courier ke zimay baqi COD, received bank payouts, aur original amount se tax / shipping deductions track karein</p>
+            <h2 class="panel-title">COD Settlements &amp; Payouts</h2>
+            <p class="panel-sub" style="margin:2px 0 0;">Live courier balances, bank payouts, tax deductions &amp; parcel-by-parcel payment tracking</p>
           </div>
-          <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+          <div class="btn-group stl-head-actions">
             <button type="button" id="btn-fetch-cheques-api" class="btn btn-sm btn-primary">Fetch Cheques (API)</button>
             <label for="inp-import-cheque-csv" class="btn btn-sm" style="cursor:pointer; display:inline-flex; align-items:center;">Import Cheque CSV</label>
             <input type="file" id="inp-import-cheque-csv" accept=".csv,.txt" class="sr-only" />
-            <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export Settlement CSV</button>
+            <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export CSV</button>
             <button type="button" id="btn-clear-settlements" class="btn btn-sm btn-danger">Clear All</button>
           </div>
         </div>
         <div class="panel-body">
-          <!-- 4 Financial Summary Cards -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-bottom:14px;">
-            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--bg-subtle);">
-              <div style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Original Delivered COD</div>
-              <div class="mono" id="stl-gross-delivered" style="font-size:20px; font-weight:700; color:var(--text-primary); margin-top:4px;">Rs. 0</div>
-              <div id="stl-gross-sub" style="font-size:11px; color:var(--text-muted); margin-top:2px;">0 delivered parcels</div>
+          <!-- Symmetrical 4 Financial KPI Cards (4-col desktop, 2x2 tablet/mobile) -->
+          <div class="stl-kpi-grid">
+            <div class="stl-kpi-card stl-kpi-neutral">
+              <div class="stl-kpi-label">Original Delivered COD</div>
+              <div class="mono stl-kpi-value" id="stl-gross-delivered">Rs. 0</div>
+              <div class="stl-kpi-sub" id="stl-gross-sub">0 delivered parcels</div>
             </div>
-            <div style="padding:13px 14px; border-radius:14px; border:1px solid #ead8c4; background:#faf4ec;">
-              <div style="font-size:11.5px; color:var(--warm-accent); font-weight:700;">Courier Owes You (Unpaid)</div>
-              <div class="mono" id="stl-courier-owes" style="font-size:20px; font-weight:700; color:var(--warm-accent); margin-top:4px;">Rs. 0</div>
-              <div id="stl-owes-breakdown" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
+            <div class="stl-kpi-card stl-kpi-amber">
+              <div class="stl-kpi-label">Courier Owes You (Unpaid)</div>
+              <div class="mono stl-kpi-value" id="stl-courier-owes">Rs. 0</div>
+              <div class="stl-kpi-sub" id="stl-owes-breakdown">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
             </div>
-            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--green-border); background:var(--green-bg);">
-              <div style="font-size:11.5px; color:var(--green-text); font-weight:700;">Net Received (Bank)</div>
-              <div class="mono" id="stl-net-received" style="font-size:20px; font-weight:700; color:var(--green-text); margin-top:4px;">Rs. 0</div>
-              <div id="stl-settled-gross-sub" style="font-size:11px; color:var(--green-text); opacity:0.85; margin-top:2px;">Settled Gross: Rs. 0</div>
+            <div class="stl-kpi-card stl-kpi-green">
+              <div class="stl-kpi-label">Net Received (Bank)</div>
+              <div class="mono stl-kpi-value" id="stl-net-received">Rs. 0</div>
+              <div class="stl-kpi-sub" id="stl-settled-gross-sub">Settled Gross: Rs. 0</div>
+              <div class="stl-kpi-sub" id="stl-net-courier-sub" style="opacity:0.85;">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
             </div>
-            <div style="padding:13px 14px; border-radius:14px; border:1px solid var(--red-border); background:var(--red-bg);">
-              <div style="font-size:11.5px; color:var(--red-text); font-weight:700;">Total Tax &amp; Deductions</div>
-              <div class="mono" id="stl-total-deductions" style="font-size:20px; font-weight:700; color:var(--red-text); margin-top:4px;">Rs. 0</div>
-              <div id="stl-deduction-breakdown" style="font-size:11px; color:var(--red-text); opacity:0.9; margin-top:2px;">0% of original &bull; Tax: Rs. 0</div>
+            <div class="stl-kpi-card stl-kpi-red">
+              <div class="stl-kpi-label">Total Tax &amp; Deductions</div>
+              <div class="mono stl-kpi-value" id="stl-total-deductions">Rs. 0</div>
+              <div class="stl-kpi-sub" id="stl-deduction-breakdown">0% cut &bull; Tax: Rs. 0</div>
             </div>
           </div>
 
-          
-          <!-- Parcel-Level Cheque Status Bar (Trax & Leopards) -->
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:11px 14px; border-radius:12px; border:1px solid var(--border-subtle); background:var(--bg-subtle); margin-bottom:14px;">
-            <div style="font-size:12px; color:var(--text-secondary);">
-              <strong style="color:var(--text-primary);">Parcel Cheque Tracking:</strong>
-              <span id="stl-cheque-parcel-summary" style="margin-left:6px;">Paid: 0 &bull; Unpaid: 0</span>
+          <!-- Parcel-Level Cheque Status Strip -->
+          <div class="stl-cheque-strip">
+            <div class="stl-cheque-strip-text">
+              <strong>Parcel Cheque Tracking:</strong>
+              <span id="stl-cheque-parcel-summary">Paid: 0 &bull; Unpaid: 0</span>
             </div>
-            <div class="btn-group" style="gap:6px;">
-              <button type="button" id="btn-view-cheque-paid" class="btn btn-sm">View Cheque Paid</button>
-              <button type="button" id="btn-view-cheque-unpaid" class="btn btn-sm">View Unpaid Delivered</button>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" id="btn-view-cheque-paid" class="btn btn-sm">View Paid</button>
+              <button type="button" id="btn-view-cheque-unpaid" class="btn btn-sm">View Unpaid</button>
               <button type="button" id="btn-export-unpaid-csv" class="btn btn-sm">Export Unpaid CSV</button>
             </div>
           </div>
-          <!-- Log New Courier Settlement Form -->
-          <form id="settlement-entry-form" autocomplete="off" style="padding:14px; border-radius:14px; border:1px solid var(--border-subtle); background:#ffffff; margin-bottom:14px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <strong style="font-size:13px; color:var(--text-primary);">Record Courier Settlement / Payout</strong>
-              <button type="button" id="btn-stl-fill-owes" class="btn btn-sm">Fill Unpaid COD</button>
-            </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
-              <div class="form-field">
-                <label class="form-label" for="stl-courier">Courier</label>
-                <select id="stl-courier" class="form-select" style="height:36px;">
-                  <option value="Trax">Trax</option>
-                  <option value="Leopards">Leopards</option>
-                </select>
+
+          <!-- Individual Parcel Payouts Ledger (Primary View — Above the Fold!) -->
+          <div class="stl-payouts-section">
+            <div class="stl-payouts-toolbar">
+              <div class="stl-payouts-heading">
+                <strong>Individual Parcel Payouts</strong>
+                <span id="pp-count-badge" class="mono stl-count-pill">0 parcels</span>
               </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-date">Settlement Date</label>
-                <input type="date" id="stl-date" class="form-input" style="height:36px;" required />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-ref">Invoice / Bank Ref #</label>
-                <input type="text" id="stl-ref" class="form-input mono" style="height:36px;" placeholder="e.g. INV-1130" />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-gross">Original COD (Rs.)</label>
-                <input type="number" id="stl-gross" class="form-input mono" style="height:36px;" min="0" placeholder="e.g. 50000" required />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-shipping">Shipping Fee (Rs.)</label>
-                <input type="number" id="stl-shipping" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-tax">Tax Deducted (Rs.)</label>
-                <input type="number" id="stl-tax" class="form-input mono" style="height:36px;" min="0" placeholder="WHT / GST" />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-rto-fee">RTO / Other (Rs.)</label>
-                <input type="number" id="stl-rto-fee" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
-              </div>
-              <div class="form-field">
-                <label class="form-label" for="stl-net">Net Received (Rs.)</label>
-                <input type="number" id="stl-net" class="form-input mono" style="height:36px;" min="0" placeholder="Auto or actual" />
-              </div>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:10px;">
-              <span id="stl-live-calc-preview" style="font-size:12px; font-weight:600; color:var(--text-secondary);">Enter Original COD &amp; deductions or Net Received to see exact % cut</span>
-              <button type="submit" class="btn btn-sm btn-primary" style="height:36px; padding:0 16px;">Save Settlement</button>
-            </div>
-          </form>
-          <!-- Individual Parcel Payouts Ledger (Paid vs Unpaid per Parcel) -->
-          <div style="margin-top:14px; margin-bottom:14px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <div>
-                <strong style="font-size:13.5px; color:var(--text-primary);">Individual Parcel Payouts (Har Parcel ka Hisaab)</strong>
-                <span id="pp-count-badge" class="mono" style="margin-left:8px; font-size:11.5px; color:var(--text-muted);">0 parcels</span>
-              </div>
-              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                <select id="pp-filter-status" class="form-select" style="height:34px; width:auto; min-width:165px; font-size:12px;">
+              <div class="stl-payouts-filters">
+                <select id="pp-filter-status" class="form-select">
                   <option value="paid">Paid (Pay Lag Gayi)</option>
                   <option value="unpaid">Unpaid (Pay Rehti Hai)</option>
-                  <option value="all">All Delivered Parcels</option>
+                  <option value="all">All Delivered</option>
                 </select>
-                <select id="pp-filter-courier" class="form-select" style="height:34px; width:auto; min-width:115px; font-size:12px;">
+                <select id="pp-filter-courier" class="form-select">
                   <option value="All">All Couriers</option>
                   <option value="Trax">Trax</option>
                   <option value="Leopards">Leopards</option>
                 </select>
-                <input type="text" id="pp-filter-search" class="form-input" style="height:34px; width:175px; font-size:12px;" placeholder="Search CN, Order, Chq..." />
+                <input type="text" id="pp-filter-search" class="form-input" placeholder="Search CN, Order, Chq..." />
               </div>
             </div>
-            <div class="table-wrap" style="max-height:420px; overflow-y:auto;">
-              <table class="ledger-table">
+            <div class="table-wrap stl-table-wrap">
+              <table class="ledger-table stl-payouts-table">
                 <thead>
                   <tr>
                     <th>CN # / Order</th>
                     <th>Courier</th>
                     <th>Customer</th>
-                    <th>COD Amount</th>
-                    <th>Payout Status</th>
+                    <th>COD</th>
+                    <th>Status</th>
                     <th>Cheque / Ref #</th>
                     <th>Date</th>
                     <th></th>
@@ -1105,10 +1058,62 @@
             </div>
           </div>
 
+          <!-- Collapsible Manual Settlement Entry Form -->
+          <details class="stl-collapsible">
+            <summary class="stl-collapsible-summary">+ Record Manual Bank Settlement / Payout</summary>
+            <form id="settlement-entry-form" autocomplete="off" style="margin-top:12px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <span style="font-size:12px; color:var(--text-muted);">Log a manual Trax or Leopards bank transfer with exact shipping &amp; tax cuts</span>
+                <button type="button" id="btn-stl-fill-owes" class="btn btn-sm">Fill Unpaid COD</button>
+              </div>
+              <div class="stl-form-grid">
+                <div class="form-field">
+                  <label class="form-label" for="stl-courier">Courier</label>
+                  <select id="stl-courier" class="form-select" style="height:36px;">
+                    <option value="Trax">Trax</option>
+                    <option value="Leopards">Leopards</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-date">Settlement Date</label>
+                  <input type="date" id="stl-date" class="form-input" style="height:36px;" required />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-ref">Invoice / Bank Ref #</label>
+                  <input type="text" id="stl-ref" class="form-input mono" style="height:36px;" placeholder="e.g. INV-1130" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-gross">Original COD (Rs.)</label>
+                  <input type="number" id="stl-gross" class="form-input mono" style="height:36px;" min="0" placeholder="e.g. 50000" required />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-shipping">Shipping Fee (Rs.)</label>
+                  <input type="number" id="stl-shipping" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-tax">Tax Deducted (Rs.)</label>
+                  <input type="number" id="stl-tax" class="form-input mono" style="height:36px;" min="0" placeholder="WHT / GST" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-rto-fee">RTO / Other (Rs.)</label>
+                  <input type="number" id="stl-rto-fee" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="stl-net">Net Received (Rs.)</label>
+                  <input type="number" id="stl-net" class="form-input mono" style="height:36px;" min="0" placeholder="Auto or actual" />
+                </div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:12px;">
+                <span id="stl-live-calc-preview" style="font-size:12px; font-weight:600; color:var(--text-secondary);">Enter Original COD &amp; deductions or Net Received to see exact % cut</span>
+                <button type="submit" class="btn btn-sm btn-primary" style="height:36px; padding:0 18px;">Save Settlement</button>
+              </div>
+            </form>
+          </details>
+
           <!-- Collapsible Cheque / Settlement Summary Log -->
-          <details style="margin-top:12px; border:1px solid var(--border-subtle); border-radius:12px; padding:10px 12px; background:var(--bg-subtle);">
-            <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--text-secondary);">Cheque / Settlement Batch Summary Log</summary>
-            <div class="table-wrap" style="margin-top:10px;">
+          <details class="stl-collapsible">
+            <summary class="stl-collapsible-summary">Cheque / Settlement Batch Summary Log</summary>
+            <div class="table-wrap stl-table-wrap" style="margin-top:10px;">
               <table class="ledger-table">
                 <thead>
                   <tr>
@@ -1649,15 +1654,15 @@
     </div>
   </div>
 
-  <script src="js/security.js?v=64"></script>
-  <script src="js/couriers.js?v=64"></script>
-  <script src="js/aging.js?v=64"></script>
-  <script src="js/audio.js?v=64"></script>
-  <script src="js/storage.js?v=64"></script>
-  <script src="js/cloud-sync.js?v=64"></script>
-  <script src="js/tracking-api.js?v=64"></script>
-  <script src="js/csv.js?v=64"></script>
-  <script src="js/scanner.js?v=64"></script>
-  <script src="js/app.js?v=64"></script>
+  <script src="js/security.js?v=65"></script>
+  <script src="js/couriers.js?v=65"></script>
+  <script src="js/aging.js?v=65"></script>
+  <script src="js/audio.js?v=65"></script>
+  <script src="js/storage.js?v=65"></script>
+  <script src="js/cloud-sync.js?v=65"></script>
+  <script src="js/tracking-api.js?v=65"></script>
+  <script src="js/csv.js?v=65"></script>
+  <script src="js/scanner.js?v=65"></script>
+  <script src="js/app.js?v=65"></script>
 </body>
 </html>

@@ -879,6 +879,7 @@
     let totalShipping = 0;
     let totalRtoFee = 0;
     const settledGrossByCourier = {};
+    const netReceivedByCourier = {};
     settlements.forEach((s) => {
       const c = String(s.courier || 'Other');
       totalSettledGross += Number(s.grossCod) || 0;
@@ -888,6 +889,7 @@
       totalShipping += Number(s.shippingFee) || 0;
       totalRtoFee += Number(s.rtoOtherDeduction) || 0;
       settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
+      netReceivedByCourier[c] = (netReceivedByCourier[c] || 0) + (Number(s.netReceived) || 0);
     });
 
     const calcOwes = (c) => {
@@ -909,6 +911,9 @@
     if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
     if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(effectiveSettledGross)}`;
+    if ($('stl-net-courier-sub')) {
+      $('stl-net-courier-sub').textContent = `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`;
+    }
     if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
     if ($('stl-deduction-breakdown')) {
       $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;

@@ -1,5 +1,5 @@
-﻿/* ==========================================================================
-   MM VIRSA â€” Warm Editorial SaaS Operations Portal
+/* ==========================================================================
+   MM VIRSA - Warm Editorial SaaS Operations Portal
    Inspired by Keitoto's clean airy Orders SaaS layout with a warm palette:
    Crisp White Canvas, Warm Alabaster Sidebar, Espresso Active Pill & Terracotta Accent
    ========================================================================== */
@@ -3281,5 +3281,397 @@ a:focus,
   .dash-kpi-card .dash-kpi-num {
     font-size: 28px;
     line-height: 1.15;
+  }
+}
+
+/* ==========================================================================
+   REED v65 EXECUTIVE VISUAL POLISH & RESPONSIVE LAYOUT SYSTEM
+   ========================================================================== */
+
+/* Refined Panel & Surface Elevation */
+.panel {
+  border-radius: 18px;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  box-shadow: 0 2px 12px rgba(28, 25, 23, 0.035);
+  background: #ffffff;
+}
+
+.panel-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.06);
+  gap: 12px;
+}
+
+.panel-body {
+  padding: 18px 20px 20px;
+}
+
+.panel-title {
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+/* Symmetrical 4-Card Financial KPI Grid (4-col desktop, 2x2 tablet/mobile — NEVER 3+1!) */
+.stl-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stl-kpi-card {
+  padding: 15px 16px;
+  border-radius: 15px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.stl-kpi-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(28, 25, 23, 0.06);
+}
+
+.stl-kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.stl-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stl-kpi-sub {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.stl-kpi-neutral { background: #faf9f7; border-color: rgba(28, 25, 23, 0.09); }
+.stl-kpi-neutral .stl-kpi-label { color: var(--text-muted); }
+.stl-kpi-neutral .stl-kpi-value { color: var(--text-primary); }
+
+.stl-kpi-amber { background: #fdf6ee; border-color: #ecd6bc; }
+.stl-kpi-amber .stl-kpi-label,
+.stl-kpi-amber .stl-kpi-value { color: #b8531b; }
+
+.stl-kpi-green { background: #f0faf4; border-color: #bfe8ce; }
+.stl-kpi-green .stl-kpi-label,
+.stl-kpi-green .stl-kpi-value { color: #166534; }
+.stl-kpi-green .stl-kpi-sub { color: #166534; opacity: 0.88; }
+
+.stl-kpi-red { background: #fef3f2; border-color: #f6c9c4; }
+.stl-kpi-red .stl-kpi-label,
+.stl-kpi-red .stl-kpi-value { color: #b42318; }
+.stl-kpi-red .stl-kpi-sub { color: #b42318; opacity: 0.88; }
+
+/* Parcel Cheque Status Strip */
+.stl-cheque-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 13px;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  background: #faf9f6;
+  margin-bottom: 16px;
+}
+
+.stl-cheque-strip-text {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.stl-cheque-strip-text strong {
+  color: var(--text-primary);
+  margin-right: 6px;
+}
+
+/* Individual Parcel Payouts Section */
+.stl-payouts-section {
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  border-radius: 15px;
+  background: #ffffff;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.stl-payouts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stl-payouts-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stl-payouts-heading strong {
+  font-size: 14px;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.stl-count-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.stl-payouts-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.stl-payouts-filters .form-select,
+.stl-payouts-filters .form-input {
+  height: 36px;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+
+.stl-payouts-filters #pp-filter-status { min-width: 170px; width: auto; }
+.stl-payouts-filters #pp-filter-courier { min-width: 120px; width: auto; }
+.stl-payouts-filters #pp-filter-search { width: 195px; }
+
+.stl-table-wrap {
+  max-height: 440px;
+  overflow: auto;
+  border-radius: 11px;
+  border: 1px solid rgba(28, 25, 23, 0.07);
+  -webkit-overflow-scrolling: touch;
+}
+
+.stl-table-wrap .ledger-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+}
+
+.stl-table-wrap .ledger-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f6f2;
+  border-radius: 0 !important;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  white-space: nowrap;
+}
+
+.stl-table-wrap .ledger-table tbody td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.055);
+}
+
+.stl-table-wrap .ledger-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Collapsible Panels (Manual Settlement + Batch Log) */
+.stl-collapsible {
+  margin-top: 10px;
+  border: 1px solid rgba(28, 25, 23, 0.09);
+  border-radius: 13px;
+  padding: 12px 15px;
+  background: #faf9f6;
+  transition: background 0.15s ease;
+}
+
+.stl-collapsible[open] {
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(28, 25, 23, 0.04);
+}
+
+.stl-collapsible-summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.stl-collapsible-summary::-webkit-details-marker { display: none; }
+.stl-collapsible-summary::after {
+  content: "+";
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.stl-collapsible[open] .stl-collapsible-summary::after {
+  content: "\2212";
+}
+
+.stl-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Tablet & Mobile Responsive Refinements */
+@media (max-width: 1023px) {
+  /* Symmetrical 2x2 Financial KPI Grid */
+  .stl-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stl-kpi-card {
+    padding: 13px 13px;
+  }
+
+  .stl-kpi-value {
+    font-size: 18px;
+  }
+
+  .stl-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Guarantee ZERO Bottom-Nav Overlap on Mobile */
+  .main-content,
+  main.main-shell,
+  .view-section,
+  .content-body {
+    padding-bottom: 112px !important;
+  }
+
+  /* Float Toasts Cleanly ABOVE the Mobile Bottom Dock */
+  .toast-container,
+  #toast-container,
+  .toast-stack {
+    bottom: 90px !important;
+    left: 12px !important;
+    right: 12px !important;
+    max-width: none !important;
+  }
+
+  /* Sleek Labeled 6-Icon Mobile Bottom Dock */
+  .bottom-nav {
+    height: 66px !important;
+    padding: 5px 6px !important;
+    gap: 2px !important;
+    border-radius: 20px !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    box-shadow: 0 10px 30px rgba(28, 25, 23, 0.14), 0 1px 0 rgba(255,255,255,0.8) inset !important;
+  }
+
+  .bottom-nav-btn {
+    max-width: none !important;
+    border-radius: 13px !important;
+    gap: 2px !important;
+    padding: 4px 2px !important;
+  }
+
+  .bottom-nav-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .bottom-nav-btn span:not(.bell-count) {
+    display: block !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+    letter-spacing: -0.01em;
+  }
+
+  .bottom-nav-btn.active {
+    background: var(--espresso-dark) !important;
+    color: #ffffff !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel-head {
+    padding: 14px 14px 12px;
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .panel-body {
+    padding: 14px;
+  }
+
+  .stl-head-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px !important;
+    width: 100%;
+  }
+
+  .stl-head-actions > .btn,
+  .stl-head-actions > label.btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    padding: 0 8px;
+    height: 36px;
+  }
+
+  .stl-payouts-section {
+    padding: 12px;
+  }
+
+  .stl-payouts-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .stl-payouts-filters #pp-filter-status,
+  .stl-payouts-filters #pp-filter-courier {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .stl-payouts-filters #pp-filter-search {
+    grid-column: 1 / -1;
+    width: 100% !important;
+  }
+
+  .stl-form-grid {
+    grid-template-columns: 1fr;
   }
 }
