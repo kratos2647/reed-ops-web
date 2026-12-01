@@ -876,7 +876,9 @@
     const s = getState();
     if (!Array.isArray(s.settlements)) s.settlements = [];
     let fixed = false;
+    const byKey = new Map();
     s.settlements.forEach((x) => {
+      if (!x) return;
       if (
         String(x.courier || '').toLowerCase() === 'trax' &&
         (/^ibfs/i.test(String(x.refNumber || '')) || /faysal bank|finance-cheque/i.test(String(x.notes || '')))
@@ -884,8 +886,22 @@
         x.courier = 'Leopards';
         fixed = true;
       }
+      const key =
+        x.refNumber && !/^CSV-/i.test(String(x.refNumber))
+          ? 'ref:' + String(x.refNumber).trim().toLowerCase()
+          : x.id || Math.random().toString(36);
+      const prev = byKey.get(key);
+      if (!prev) {
+        byKey.set(key, x);
+      } else {
+        fixed = true;
+        if (String(x.updatedAt || '') >= String(prev.updatedAt || '')) byKey.set(key, x);
+      }
     });
-    if (fixed) save();
+    if (fixed) {
+      s.settlements = Array.from(byKey.values());
+      save();
+    }
     return s.settlements;
   }
 
@@ -991,6 +1007,9 @@
     if (!Array.isArray(s.deletedIds)) s.deletedIds = [];
     list.forEach((x) => {
       if (x && x.id) s.deletedIds.push(x.id);
+      if (x && x.refNumber && !/^CSV-/i.test(String(x.refNumber))) {
+        s.deletedIds.push('ref:' + String(x.refNumber).trim().toLowerCase());
+      }
     });
     s.settlements = [];
     if (alsoClearParcelCheques && Array.isArray(s.parcels)) {

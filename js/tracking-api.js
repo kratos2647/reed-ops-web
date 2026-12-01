@@ -477,8 +477,8 @@
 
   function persistTrackingSnapshot(parcel, trackingData, cfg) {
     if (!parcel || !trackingData) return;
-    // Ignore pre-transit / booked-only API responses; track only once parcel is In Transit
-    if (parcel.status === 'Booked / Pickup' || trackingData.normalizedState === 'booked') return;
+    // Ignore pre-transit / booked-only API responses so booked parcels stay Pending until actually picked up/dispatched
+    if (trackingData.normalizedState === 'booked') return;
     const patch = {
       liveCheckpoint: trackingData.liveStatus,
       courierStatus: trackingData.liveStatus,
@@ -497,6 +497,9 @@
     if ((!parcel.orderId || parcel.orderId.startsWith('ORD-')) && trackingData.orderId) {
       patch.orderId = trackingData.orderId;
     }
+    if (trackingData.paymentStatus && /\bpaid\b|payment\s*-\s*paid/i.test(String(trackingData.paymentStatus))) {
+      patch.paymentStatus = 'Paid';
+    }
 
     App.Storage.updateParcel(parcel.id, patch);
 
@@ -507,9 +510,15 @@
       (parcel.status === 'In Transit' || parcel.status === 'Booked / Pickup')
     ) {
       App.Storage.updateParcelStatus(parcel.id, 'Delivered');
-    } else if ((trackingData.normalizedState === 'returned' || trackingData.normalizedState === 'rts') && parcel.status === 'In Transit') {
+    } else if (
+      (trackingData.normalizedState === 'returned' || trackingData.normalizedState === 'rts') &&
+      (parcel.status === 'In Transit' || parcel.status === 'Booked / Pickup')
+    ) {
       // Never auto-verify returns from courier API; keep as Return In Transit until physically scanned
       App.Storage.updateParcelStatus(parcel.id, 'Return In Transit');
+    } else if (trackingData.normalizedState === 'in_transit' && parcel.status === 'Booked / Pickup') {
+      // Courier confirmed pickup/dispatch — automatically move out of Pending into Processing (In Transit)!
+      App.Storage.updateParcelStatus(parcel.id, 'In Transit');
     }
   }
 
@@ -526,7 +535,7 @@
     const now = Date.now();
 
     const active = App.Storage.getParcels().filter((p) => {
-      if (!['In Transit', 'Return In Transit'].includes(p.status)) return false;
+      if (!['Booked / Pickup', 'In Transit', 'Return In Transit'].includes(p.status)) return false;
       if (minAgeMs > 0 && p.liveSyncedAt) {
         const last = Date.parse(p.liveSyncedAt);
         if (!isNaN(last) && now - last < minAgeMs) return false;

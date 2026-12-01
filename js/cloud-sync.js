@@ -259,10 +259,31 @@
       }
       const prevTs = Date.parse(prev.updatedAt || prev.createdAt || 0) || 0;
       const currTs = Date.parse(item.updatedAt || item.createdAt || 0) || 0;
-      if (currTs >= prevTs) {
-        // Keep the newer version, preserving non-empty fields from older if newer lacks them
-        map.set(key, Object.assign({}, prev, item));
+      const statusRank = (st) => {
+        if (st === 'Returned & Verified') return 5;
+        if (st === 'Delivered' || st === 'Cancelled') return 4;
+        if (st === 'Return In Transit') return 3;
+        if (st === 'In Transit') return 2;
+        return 1; // Booked / Pickup
+      };
+      const base = currTs >= prevTs ? Object.assign({}, prev, item) : Object.assign({}, item, prev);
+      // Never allow Booked/Pickup to overwrite an already-dispatched/delivered/returned parcel!
+      if (statusRank(prev.status) > statusRank(base.status) && base.status === 'Booked / Pickup') {
+        base.status = prev.status;
       }
+      if (prev.dispatchScanned || item.dispatchScanned) {
+        base.dispatchScanned = true;
+        if (base.status === 'Booked / Pickup') base.status = 'In Transit';
+        if (!base.dispatchedAt) base.dispatchedAt = prev.dispatchedAt || item.dispatchedAt;
+      }
+      if (prev.returnScanned || item.returnScanned) {
+        base.returnScanned = true;
+        if (!base.returnedAt) base.returnedAt = prev.returnedAt || item.returnedAt;
+      }
+      if (!base.chequeNo && (prev.chequeNo || item.chequeNo)) base.chequeNo = prev.chequeNo || item.chequeNo;
+      if (!base.chequeDate && (prev.chequeDate || item.chequeDate)) base.chequeDate = prev.chequeDate || item.chequeDate;
+      if (!base.paymentStatus && (prev.paymentStatus || item.paymentStatus)) base.paymentStatus = prev.paymentStatus || item.paymentStatus;
+      map.set(key, base);
     };
 
     (Array.isArray(localList) ? localList : []).forEach(ingest);
@@ -595,8 +616,10 @@
         const map = new Map();
         [...(Array.isArray(rem) ? rem : []), ...(Array.isArray(loc) ? loc : [])].forEach((x) => {
           if (!x || !x.id || delSet.has(x.id)) return;
-          const prev = map.get(x.id);
-          if (!prev || String(x.updatedAt || '') >= String(prev.updatedAt || '')) map.set(x.id, x);
+          const refKey = x.refNumber && !/^CSV-/i.test(String(x.refNumber)) ? 'ref:' + String(x.refNumber).trim().toLowerCase() : x.id;
+          if (delSet.has(refKey)) return;
+          const prev = map.get(refKey);
+          if (!prev || String(x.updatedAt || '') >= String(prev.updatedAt || '')) map.set(refKey, x);
         });
         return Array.from(map.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       };
