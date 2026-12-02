@@ -262,7 +262,7 @@
   }
 
   function renderDashboard(sum, scopedParcels) {
-    const totalCount = sum.totalDispatched;
+    const totalCount = Math.max(0, sum.totalDispatched - (sum.cancelled || 0));
     const overdueCount = sum.warning5 + sum.critical10;
     const activeCount = sum.inTransitNormal + overdueCount;
     const transitPct = totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 0;
@@ -274,7 +274,7 @@
     const listForCod = scopedParcels || [];
     const sumCod = (fn) => listForCod.reduce((acc, p) => (fn(p) ? acc + (Number(p.codAmount) || 0) : acc), 0);
     const fmtCod = (v) => `Rs. ${Math.round(v).toLocaleString()}`;
-    const codTotal = sumCod(() => true);
+    const codTotal = sumCod((p) => p.status !== 'Cancelled');
     const codBooked = sumCod((p) => p.status === 'Booked / Pickup');
     const codTransit = sumCod((p) => p.status === 'In Transit');
     const codDelivered = sumCod((p) => p.status === 'Delivered');
@@ -314,7 +314,7 @@
 
       if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In transit';
       if ($('dkpi-card-2')) $('dkpi-card-2').setAttribute('data-jump-status', 'normal');
-      $('dkpi-transit').textContent = sum.inTransitNormal.toLocaleString();
+      $('dkpi-transit').textContent = activeCount.toLocaleString();
       $('dkpi-pill-transit').textContent = `${transitPct}%`;
       if ($('dkpi-cod-2')) $('dkpi-cod-2').textContent = fmtCod(codTransit);
 
@@ -419,7 +419,7 @@
     renderDashboard(sum, scopedParcels);
 
     // Orders View KPI Strip
-    const totalCount = sum.totalDispatched;
+    const totalCount = Math.max(0, sum.totalDispatched - (sum.cancelled || 0));
     const overdueCount = sum.warning5 + sum.critical10;
     const transitPct = totalCount > 0 ? Math.round((sum.inTransitNormal / totalCount) * 100) : 0;
     const deliveredPct = totalCount > 0 ? Math.round((sum.delivered / totalCount) * 100) : 0;

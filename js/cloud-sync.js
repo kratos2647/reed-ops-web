@@ -267,9 +267,16 @@
         return 1; // Booked / Pickup
       };
       const base = currTs >= prevTs ? Object.assign({}, prev, item) : Object.assign({}, item, prev);
-      // Never allow Booked/Pickup to overwrite an already-dispatched/delivered/returned parcel!
+      // Never allow Booked/Pickup to overwrite an already-dispatched/delivered/returned/cancelled parcel!
       if (statusRank(prev.status) > statusRank(base.status) && base.status === 'Booked / Pickup') {
         base.status = prev.status;
+      }
+      // Never allow In Transit or Booked/Pickup to overwrite a Cancelled parcel!
+      if (
+        (prev.status === 'Cancelled' || item.status === 'Cancelled') &&
+        (base.status === 'Booked / Pickup' || base.status === 'In Transit')
+      ) {
+        base.status = 'Cancelled';
       }
       if (prev.dispatchScanned || item.dispatchScanned) {
         base.dispatchScanned = true;

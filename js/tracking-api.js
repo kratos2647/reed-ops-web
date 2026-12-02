@@ -151,6 +151,9 @@
 
   function classifyCourierStatus(statusText) {
     const s = String(statusText || '').toLowerCase();
+    if (/\bcancel|\bvoid\b|\bdeleted\b/.test(s) && !/delivered|returned to shipper/.test(s)) {
+      return 'cancelled';
+    }
     if (/delivered|pod|cash collected/.test(s) && !/undelivered|not delivered|unsuccessful|return/.test(s)) {
       return 'delivered';
     }
@@ -504,6 +507,11 @@
     App.Storage.updateParcel(parcel.id, patch);
 
     if (
+      trackingData.normalizedState === 'cancelled' &&
+      (parcel.status === 'Booked / Pickup' || parcel.status === 'In Transit' || parcel.status === 'Return In Transit')
+    ) {
+      App.Storage.updateParcelStatus(parcel.id, 'Cancelled');
+    } else if (
       cfg &&
       cfg.autoMarkDeliveredOnSync &&
       trackingData.normalizedState === 'delivered' &&
@@ -669,7 +677,9 @@
           // Courier HAS scanned this parcel (in_transit, delivered, rts, or exception)
           if (prevStatus === 'Booked / Pickup') {
             const target =
-              norm === 'delivered' && cfg.autoMarkDeliveredOnSync
+              norm === 'cancelled'
+                ? 'Cancelled'
+                : norm === 'delivered' && cfg.autoMarkDeliveredOnSync
                 ? 'Delivered'
                 : (norm === 'rts' || norm === 'returned')
                 ? 'Return In Transit'

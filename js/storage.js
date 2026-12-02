@@ -223,6 +223,19 @@
         p.updatedAt = nowISO;
         changed = true;
       }
+      // Auto-heal any non-delivered/non-returned parcel whose courier API status is Cancelled / Void
+      if (
+        p.status !== 'Cancelled' &&
+        p.status !== 'Delivered' &&
+        p.status !== 'Returned & Verified'
+      ) {
+        const rawCst = `${p.courierStatus || ''} ${p.liveCheckpoint || ''}`.toLowerCase();
+        if (/\bcancel|\bvoid\b/.test(rawCst) && !/delivered|returned to shipper/.test(rawCst)) {
+          p.status = 'Cancelled';
+          p.updatedAt = nowISO;
+          changed = true;
+        }
+      }
     }
     return changed;
   }
