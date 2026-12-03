@@ -2268,6 +2268,64 @@
       });
     }
 
+    async function runDirectApiOrderSync(opts) {
+      if (!App.TrackingAPI || !App.TrackingAPI.syncNewOrdersFromAPI) return;
+      const o = opts || {};
+      const days = Number(o.days || ($('api-sync-orders-days') ? $('api-sync-orders-days').value : 7) || 7);
+      const silent = Boolean(o.silent);
+      const dashBtn = $('btn-dash-sync-orders-api');
+      const dashLbl = $('lbl-dash-sync-orders-api');
+      const upBtn = $('btn-upload-sync-orders-api');
+      const upLbl = $('lbl-upload-sync-orders-api');
+      const statusEl = $('api-sync-orders-status');
+
+      if (dashBtn && dashBtn.disabled) return;
+      if (dashBtn) dashBtn.disabled = true;
+      if (upBtn) upBtn.disabled = true;
+      if (!silent) {
+        if (dashLbl) dashLbl.textContent = 'Syncing API...';
+        if (upLbl) upLbl.textContent = 'Syncing...';
+        if (statusEl) statusEl.textContent = `Fetching last ${days} days from Leopards & Trax API...`;
+      }
+      try {
+        const res = await App.TrackingAPI.syncNewOrdersFromAPI({ days }, (msg) => {
+          if (!silent) {
+            if (dashLbl) dashLbl.textContent = msg.slice(0, 26);
+            if (statusEl) statusEl.textContent = msg;
+          }
+        });
+        if (!res.ok) {
+          if (!silent) toast(res.error || 'Order API sync failed.', 'warning');
+          if (statusEl && !silent) statusEl.textContent = res.error || 'Sync failed.';
+        } else {
+          if (res.added > 0 || res.updated > 0) renderAll();
+          const summary = `API Sync (${res.fromDate} to ${res.toDate}): +${res.added} new, ${res.updated} updated (Leopards: ${res.lcsFetched}, Trax: ${res.traxFetched})`;
+          if (statusEl) statusEl.textContent = summary + (res.errors && res.errors.length ? ` | Note: ${res.errors[0]}` : '');
+          if (!silent || res.added > 0) {
+            toast(
+              res.added > 0
+                ? `Synced +${res.added} new order(s) & ${res.updated} updated from API!`
+                : `API up to date (${res.lcsFetched} Leopards, ${res.traxFetched} Trax checked; ${res.updated} updated).`,
+              res.added > 0 ? 'success' : 'info'
+            );
+          }
+        }
+      } catch (err) {
+        if (!silent) toast(`Order API sync error: ${err.message || err}`, 'danger');
+      } finally {
+        if (dashBtn) dashBtn.disabled = false;
+        if (upBtn) upBtn.disabled = false;
+        if (dashLbl) dashLbl.textContent = 'Sync Orders (API)';
+        if (upLbl) upLbl.textContent = 'Sync New Orders (API)';
+      }
+    }
+    if ($('btn-dash-sync-orders-api')) {
+      $('btn-dash-sync-orders-api').addEventListener('click', () => runDirectApiOrderSync({ days: 7, silent: false }));
+    }
+    if ($('btn-upload-sync-orders-api')) {
+      $('btn-upload-sync-orders-api').addEventListener('click', () => runDirectApiOrderSync({ silent: false }));
+    }
+
     if ($('btn-dash-verify-courier')) {
       $('btn-dash-verify-courier').addEventListener('click', async () => {
         if (!App.TrackingAPI || !App.TrackingAPI.verifyCourierScans) return;
@@ -3461,6 +3519,25 @@
     // Automatic timely Live Courier Tracking (startup + every 5 minutes when API keys are set)
     if (App.TrackingAPI && App.TrackingAPI.startTimelyTrackingLoop) {
       App.TrackingAPI.startTimelyTrackingLoop(() => renderAll());
+    }
+
+    // Automatic background New Order Sync on startup (last 3 days, max once per 15 min)
+    if (App.TrackingAPI && App.TrackingAPI.syncNewOrdersFromAPI) {
+      setTimeout(() => {
+        try {
+          const cfg = App.TrackingAPI.loadConfig();
+          const hasKeys = App.TrackingAPI.hasLiveCredentials('Leopards', cfg) || App.TrackingAPI.hasLiveCredentials('Trax', cfg);
+          if (!hasKeys) return;
+          const lastMs = cfg.lastOrderSyncAt ? Date.parse(cfg.lastOrderSyncAt) : 0;
+          if (lastMs && Date.now() - lastMs < 15 * 60 * 1000) return;
+          App.TrackingAPI.syncNewOrdersFromAPI({ days: 3 }).then((res) => {
+            if (res && res.ok && (res.added > 0 || res.updated > 0)) {
+              renderAll();
+              if (res.added > 0) toast(`Auto-synced +${res.added} new order(s) from Courier API!`, 'success');
+            }
+          }).catch(() => {});
+        } catch (_) {}
+      }, 6500);
     }
 
     if ('serviceWorker' in navigator && global.location && global.location.protocol === 'https:') {

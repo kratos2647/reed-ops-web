@@ -452,8 +452,22 @@
           return;
         }
         let changed = false;
-        // Never downgrade a physically scanned Returned & Verified parcel
-        if (existing.status !== 'Returned & Verified' && finalStatus && existing.status !== finalStatus) {
+        // Status progression guard: never downgrade Returned & Verified, Delivered, or Cancelled,
+        // and never downgrade In Transit back to Booked / Pickup
+        const statusRank = (st) => {
+          if (st === 'Returned & Verified') return 5;
+          if (st === 'Delivered' || st === 'Cancelled') return 4;
+          if (st === 'Return In Transit') return 3;
+          if (st === 'In Transit') return 2;
+          return 1; // Booked / Pickup
+        };
+        const canPromoteStatus =
+          existing.status !== 'Returned & Verified' &&
+          finalStatus &&
+          existing.status !== finalStatus &&
+          (statusRank(finalStatus) > statusRank(existing.status) ||
+            (existing.status === 'Return In Transit' && (finalStatus === 'Delivered' || finalStatus === 'Cancelled')));
+        if (canPromoteStatus) {
           existing.status = finalStatus;
           if (finalStatus === 'Delivered') existing.deliveredAt = existing.deliveredAt || nowISO;
           else if (finalStatus === 'Returned & Verified') existing.returnedAt = existing.returnedAt || nowISO;

@@ -274,12 +274,18 @@
         c
       );
       const data = res.data || {};
-      if (data.status !== 0 || !Array.isArray(data.details) || data.details.length === 0) {
+      let rawShipments = [];
+      if (Array.isArray(data.details)) {
+        rawShipments = data.details;
+      } else if (data.details && typeof data.details === 'object') {
+        rawShipments = Object.values(data.details).filter((v) => v && typeof v === 'object' && v.tracking_number);
+      }
+      if (data.status !== 0 || rawShipments.length === 0) {
         return { ok: false, error: data.message || `No Trax shipments found for Order ID "${orderId}".` };
       }
       return {
         ok: true,
-        shipments: data.details.map((d) => parseSonicShipmentDetails(d))
+        shipments: rawShipments.map((d) => parseSonicShipmentDetails(d))
       };
     } catch (err) {
       return formatFetchError(err);
@@ -979,6 +985,246 @@
     };
   }
 
+  // =========================================================================
+  // Direct API Order Sync (Pull New Bookings from Leopards & Trax — Zero CSV!)
+  // =========================================================================
+  function mapNormalizedToAppStatus(normState) {
+    if (normState === 'cancelled') return 'Cancelled';
+    if (normState === 'delivered') return 'Delivered';
+    if (normState === 'rts' || normState === 'returned') return 'Return In Transit';
+    if (normState === 'booked') return 'Booked / Pickup';
+    return 'In Transit';
+  }
+
+  function isoDateOffset(daysBack) {
+    const d = new Date();
+    d.setDate(d.getDate() - Math.max(0, Number(daysBack) || 0));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  async function syncNewOrdersFromAPI(options, onProgress) {
+    const opts = options || {};
+    const days = Math.max(1, Math.min(60, Number(opts.days || 7)));
+    const cfg = loadConfig();
+    const hasLcs = hasLiveCredentials('Leopards', cfg);
+    const hasTrax = hasLiveCredentials('Trax', cfg);
+
+    if (!hasLcs && !hasTrax) {
+      return {
+        ok: false,
+        error: 'Enter Leopards or Trax API keys in Settings first.',
+        added: 0,
+        updated: 0,
+        skipped: 0,
+        lcsFetched: 0,
+        traxFetched: 0,
+        errors: ['No Courier API keys configured in Settings']
+      };
+    }
+
+    const toISO = isoDateOffset(0);
+    const fromISO = isoDateOffset(days - 1);
+    const rowsToUpsert = [];
+    const errors = [];
+    let lcsFetched = 0;
+    let traxFetched = 0;
+    const seenCN = new Set();
+    const existingCNSet = new Set(
+      (App.Storage ? App.Storage.getParcels() : []).map((p) => App.Couriers.normalizeTracking(p.trackingNumber))
+    );
+
+    // 1. LEOPARDS: Official Date-Range Bookings Endpoint (GET getBookedPacketLastStatus)
+    if (hasLcs) {
+      // Chunk into 14-day windows to keep Leopards API fast & reliable
+      let cursorEnd = 0;
+      while (cursorEnd < days) {
+        const chunkStart = Math.min(days - 1, cursorEnd + 13);
+        const cFrom = isoDateOffset(chunkStart);
+        const cTo = isoDateOffset(cursorEnd);
+        if (onProgress) onProgress(`Fetching Leopards orders (${cFrom} to ${cTo})...`);
+        try {
+          const qs =
+            `api_key=${encodeURIComponent(cfg.leopardsApiKey)}` +
+            `&api_password=${encodeURIComponent(cfg.leopardsApiPassword)}` +
+            `&from_date=${encodeURIComponent(cFrom)}` +
+            `&to_date=${encodeURIComponent(cTo)}`;
+          const url = `https://merchantapi.leopardscourier.com/api/getBookedPacketLastStatus/format/json/?${qs}`;
+          const res = await courierFetch(url, { method: 'GET', headers: { Accept: 'application/json' } }, cfg);
+          const data = res.data || {};
+          const list = Array.isArray(data.packet_list)
+            ? data.packet_list
+            : Array.isArray(data.data)
+            ? data.data
+            : [];
+          if (!list.length && data.error && String(data.error) !== '0' && errors.length < 3) {
+            errors.push(`Leopards: ${data.error}`);
+          }
+          list.forEach((p) => {
+            if (!p || !p.tracking_number) return;
+            const cn = App.Couriers.normalizeTracking(p.tracking_number);
+            if (!cn || seenCN.has(cn)) return;
+            seenCN.add(cn);
+            const rawSt = String(p.booked_packet_status || p.status || '').trim();
+            const norm = classifyCourierStatus(rawSt);
+            if (norm === 'cancelled' && !existingCNSet.has(cn)) return;
+            lcsFetched++;
+            const codVal = parseFloat(String(p.cod_value || p.booked_packet_collect_amount || 0).replace(/[^\d.]/g, '')) || 0;
+            const bDate = String(p.booking_date || '').slice(0, 10);
+            rowsToUpsert.push({
+              trackingNumber: cn,
+              orderId: String(p.booked_packet_order_id || '').trim(),
+              courier: 'Leopards',
+              customerName: String(p.consignment_name_eng || p.consignee_name || '').trim(),
+              customerPhone: String(p.consignment_phone || p.consignee_phone || '').trim(),
+              destinationCity: String(p.destination_city || '').trim(),
+              address: String(p.consignment_address || '').trim(),
+              codAmount: Math.round(codVal),
+              dispatchDate: /^\d{4}-\d{2}-\d{2}$/.test(bDate) ? bDate : toISO,
+              status: mapNormalizedToAppStatus(norm),
+              courierStatus: rawSt
+            });
+          });
+        } catch (err) {
+          if (errors.length < 3) errors.push(`Leopards: ${err.message || 'API error'}`);
+        }
+        cursorEnd = chunkStart + 1;
+      }
+    }
+
+    // 2. TRAX SONIC: Smart New Order Discovery via /api/shipment/track/order_id
+    if (hasTrax) {
+      const base = getTraxBaseUrl(cfg);
+      const headers = { Authorization: cfg.traxApiKey, Accept: 'application/json' };
+      const existingParcels = App.Storage ? App.Storage.getParcels() : [];
+
+      // Collect all known numeric order IDs (both existing in REED + freshly fetched from Leopards)
+      const knownOrderNums = new Set();
+      let maxOverallNum = 0;
+      let maxTraxNum = 0;
+      const parseOrdNum = (oid) => {
+        const m = String(oid || '').trim().match(/^#?(\d{4,7})$/);
+        return m ? parseInt(m[1], 10) : 0;
+      };
+      existingParcels.forEach((p) => {
+        const n = parseOrdNum(p.orderId);
+        if (n > 0) {
+          knownOrderNums.add(n);
+          if (n > maxOverallNum) maxOverallNum = n;
+          if (String(p.courier || '').toLowerCase().includes('trax') && n > maxTraxNum) maxTraxNum = n;
+        }
+      });
+      rowsToUpsert.forEach((r) => {
+        const n = parseOrdNum(r.orderId);
+        if (n > 0) {
+          knownOrderNums.add(n);
+          if (n > maxOverallNum) maxOverallNum = n;
+        }
+      });
+
+      // Build candidate Order IDs to probe on Trax:
+      //  a) Keyword bookings ('whatsapp', 'Whatsapp', '#whatsapp')
+      //  b) Missing numeric #OrderIDs near the frontier (up to 40 probes max)
+      const probeOrderIds = ['whatsapp', 'Whatsapp', '#whatsapp'];
+      if (maxOverallNum > 0) {
+        const startNum = Math.max(maxOverallNum - 45, maxTraxNum > 0 ? maxTraxNum + 1 : maxOverallNum - 25);
+        const endNum = maxOverallNum + 15;
+        const missingNums = [];
+        for (let n = endNum; n >= startNum; n--) {
+          if (!knownOrderNums.has(n)) missingNums.push(`#${n}`);
+          if (missingNums.length >= 40) break;
+        }
+        probeOrderIds.push(...missingNums);
+      }
+
+      const ingestTraxDetails = (detailsObj, fallbackDate) => {
+        if (!detailsObj || typeof detailsObj !== 'object') return;
+        const list = Array.isArray(detailsObj)
+          ? detailsObj
+          : Object.values(detailsObj).filter((v) => v && typeof v === 'object' && v.tracking_number);
+        list.forEach((d) => {
+          const cn = App.Couriers.normalizeTracking(d.tracking_number);
+          if (!cn || seenCN.has(cn)) return;
+          const hist = Array.isArray(d.tracking_history) ? d.tracking_history : [];
+          const oldestHistDate = hist.length ? String(hist[hist.length - 1].date_time || '') : '';
+          const bRaw = String(d.booking_date || oldestHistDate || detailsObj.booking_date || detailsObj.order_date || fallbackDate || '');
+          const bDate = bRaw.slice(0, 10);
+          // Filter by date window so keyword queries ('whatsapp') only pull recent window
+          if (/^\d{4}-\d{2}-\d{2}$/.test(bDate) && bDate < fromISO) return;
+          seenCN.add(cn);
+          const parsed = parseSonicShipmentDetails(d);
+          if (parsed.normalizedState === 'cancelled' && !existingCNSet.has(cn)) return;
+          traxFetched++;
+          const amtNum = parseFloat(String(parsed.codAmount || '0').replace(/[^\d.]/g, '')) || 0;
+          rowsToUpsert.push({
+            trackingNumber: cn,
+            orderId: String(parsed.orderId || d.order_id || '').trim(),
+            courier: 'Trax',
+            customerName: parsed.consignee || '',
+            customerPhone: parsed.consigneePhone || '',
+            destinationCity: parsed.destination || '',
+            address: parsed.consigneeAddress || '',
+            itemDescription: parsed.itemSummary || '',
+            codAmount: Math.round(amtNum),
+            dispatchDate: /^\d{4}-\d{2}-\d{2}$/.test(bDate) ? bDate : toISO,
+            status: mapNormalizedToAppStatus(parsed.normalizedState),
+            courierStatus: parsed.liveStatus || ''
+          });
+        });
+      };
+
+      const batchSize = 8;
+      for (let i = 0; i < probeOrderIds.length; i += batchSize) {
+        const batch = probeOrderIds.slice(i, i + batchSize);
+        if (onProgress) {
+          onProgress(`Scanning Trax orders (${Math.min(i + batchSize, probeOrderIds.length)}/${probeOrderIds.length})...`);
+        }
+        await Promise.all(
+          batch.map(async (oid) => {
+            try {
+              const url = `${base}/api/shipment/track/order_id?order_id=${encodeURIComponent(oid)}&type=0`;
+              const res = await courierFetch(url, { method: 'GET', headers }, cfg);
+              const data = res.data || {};
+              if (data.status === 0 && data.details) {
+                ingestTraxDetails(data.details, toISO);
+              }
+            } catch (err) {
+              if (errors.length < 3 && !String(err.message || '').includes('Invalid')) {
+                errors.push(`Trax: ${err.message || 'API error'}`);
+              }
+            }
+          })
+        );
+      }
+    }
+
+    // 3. Upsert all fetched orders safely into REED Storage
+    let result = { added: [], updated: [], skipped: [] };
+    if (rowsToUpsert.length > 0 && App.Storage && App.Storage.bulkAddParcels) {
+      result = App.Storage.bulkAddParcels(rowsToUpsert, {
+        sheetMode: 'auto',
+        updateExisting: true,
+        skipCancelled: false
+      });
+    }
+
+    saveConfig({ lastOrderSyncAt: new Date().toISOString() });
+
+    return {
+      ok: true,
+      fromDate: fromISO,
+      toDate: toISO,
+      lcsFetched,
+      traxFetched,
+      added: result.added ? result.added.length : 0,
+      updated: result.updated ? result.updated.length : 0,
+      skipped: result.skipped ? result.skipped.length : 0,
+      errors
+    };
+  }
+
   App.TrackingAPI = {
     DEFAULT_ENDPOINTS,
     loadConfig,
@@ -991,6 +1237,7 @@
     sendTraxRcpRequest,
     sendTraxCrmComplaint,
     syncAllInTransit,
+    syncNewOrdersFromAPI,
     verifyCourierScans,
     fetchChequeSettlements,
     startTimelyTrackingLoop
