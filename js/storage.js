@@ -210,13 +210,31 @@
   // Enforce warehouse rule: returns are ONLY 'Returned & Verified' if physically scanned
   // (returnScanned === true, returnReason set by scanner, or unrecordedReturn === true).
   // Any older CSV/API-imported 'Returned & Verified' records auto-heal to 'Return In Transit' (RTO).
-  function enforceManualReturnRule(parcels) {
+  function enforceManualReturnRule(parcels, deletedIdsArr) {
     if (!Array.isArray(parcels)) return false;
     let changed = false;
     const nowISO = new Date().toISOString();
-    for (let i = 0; i < parcels.length; i++) {
+    for (let i = parcels.length - 1; i >= 0; i--) {
       const p = parcels[i];
       if (!p) continue;
+      // Purge the 70 pre-Oct-6 ancient Trax whatsapp rows that v68 accidentally stamped 2026-12-03 with COD <= 10
+      if (
+        p.courier === 'Trax' &&
+        String(p.dispatchDate || '').startsWith('2026-12-03') &&
+        /^whatsapp$/i.test(String(p.orderId || '').trim()) &&
+        (Number(p.codAmount) || 0) <= 10 &&
+        !p.dispatchScanned &&
+        !p.returnScanned
+      ) {
+        if (Array.isArray(deletedIdsArr)) {
+          if (p.id && !deletedIdsArr.includes(p.id)) deletedIdsArr.push(p.id);
+          const cn = App.Couriers.normalizeTracking(p.trackingNumber);
+          if (cn && !deletedIdsArr.includes(cn)) deletedIdsArr.push(cn);
+        }
+        parcels.splice(i, 1);
+        changed = true;
+        continue;
+      }
       if (p.status === 'Returned & Verified' && !p.returnScanned && !p.returnReason && !p.unrecordedReturn) {
         p.status = 'Return In Transit';
         p.returnedAt = null;
@@ -232,6 +250,13 @@
         const rawCst = `${p.courierStatus || ''} ${p.liveCheckpoint || ''}`.toLowerCase();
         if (/\bcancel|\bvoid\b/.test(rawCst) && !/delivered|returned to shipper/.test(rawCst)) {
           p.status = 'Cancelled';
+          p.updatedAt = nowISO;
+          changed = true;
+        } else if (
+          p.status === 'In Transit' &&
+          /return\s*-\s*delivered to shipper|returned to shipper|return in transit|ready for return|being return/.test(rawCst)
+        ) {
+          p.status = 'Return In Transit';
           p.updatedAt = nowISO;
           changed = true;
         }
@@ -265,7 +290,7 @@
           settlements: Array.isArray(parsed.settlements) ? parsed.settlements : [],
           parcels: parsed.parcels
         };
-        if (enforceManualReturnRule(state.parcels)) {
+        if (enforceManualReturnRule(state.parcels, state.deletedIds)) {
           save();
         }
       }
@@ -290,12 +315,12 @@
   function applySyncedState(patch) {
     const s = getState();
     let healed = false;
-    if (Array.isArray(patch.parcels)) {
-      healed = enforceManualReturnRule(patch.parcels);
-      s.parcels = patch.parcels;
-    }
     if (Array.isArray(patch.customCouriers)) s.customCouriers = patch.customCouriers;
     if (Array.isArray(patch.deletedIds)) s.deletedIds = patch.deletedIds;
+    if (Array.isArray(patch.parcels)) {
+      healed = enforceManualReturnRule(patch.parcels, s.deletedIds);
+      s.parcels = patch.parcels;
+    }
     if (Array.isArray(patch.settlements)) s.settlements = patch.settlements;
     if (patch.isSampleData !== undefined) s.isSampleData = Boolean(patch.isSampleData);
     save(!healed);

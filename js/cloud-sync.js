@@ -595,9 +595,17 @@
       if (effectiveWipedAt > getWipedAt()) setWipedAt(effectiveWipedAt);
 
       // Protect re-synced / restored parcels from being re-deleted by older deletedIds entries
+      const isBadLegacyWa = (p) =>
+        p &&
+        p.courier === 'Trax' &&
+        String(p.dispatchDate || '').startsWith('2026-12-03') &&
+        /^whatsapp$/i.test(String(p.orderId || '').trim()) &&
+        (Number(p.codAmount) || 0) <= 10 &&
+        !p.dispatchScanned &&
+        !p.returnScanned;
       const restoredCNs = new Set();
       [...(localState.parcels || []), ...((remoteState && remoteState.parcels) || [])].forEach((p) => {
-        if (p && p.restoredAt && p.trackingNumber) {
+        if (p && p.restoredAt && p.trackingNumber && !isBadLegacyWa(p)) {
           restoredCNs.add(App.Couriers.normalizeTracking(p.trackingNumber));
           if (p.id) restoredCNs.add(p.id);
         }

@@ -157,7 +157,7 @@
     if (/delivered|pod|cash collected/.test(s) && !/undelivered|not delivered|unsuccessful|return/.test(s)) {
       return 'delivered';
     }
-    if (/returned to shipper|return confirm|rts|return to origin|returned/.test(s)) {
+    if (/returned to shipper|return\s*-|return confirm|return in transit|return on hold|return dispatched|ready for return|being return|rts|return to origin|returned/.test(s)) {
       return 'rts';
     }
     if (
@@ -1139,7 +1139,22 @@
         probeOrderIds.push(...missingNums);
       }
 
-      const ingestTraxDetails = (detailsObj, fallbackDate) => {
+      const parseAnyDateToISO = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        const isoM = s.match(/(\d{4}-\d{2}-\d{2})/);
+        if (isoM) return isoM[1];
+        const parsedMs = Date.parse(s);
+        if (!isNaN(parsedMs)) {
+          const dt = new Date(parsedMs);
+          if (dt.getFullYear() >= 2020 && dt.getFullYear() <= 2035) {
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          }
+        }
+        return '';
+      };
+
+      const ingestTraxDetails = (detailsObj) => {
         if (!detailsObj || typeof detailsObj !== 'object') return;
         const list = Array.isArray(detailsObj)
           ? detailsObj
@@ -1148,11 +1163,14 @@
           const cn = App.Couriers.normalizeTracking(d.tracking_number);
           if (!cn || seenCN.has(cn)) return;
           const hist = Array.isArray(d.tracking_history) ? d.tracking_history : [];
-          const oldestHistDate = hist.length ? String(hist[hist.length - 1].date_time || '') : '';
-          const bRaw = String(d.booking_date || oldestHistDate || detailsObj.booking_date || detailsObj.order_date || fallbackDate || '');
-          const bDate = bRaw.slice(0, 10);
-          // Filter by date window so keyword queries ('whatsapp') only pull recent window
-          if (/^\d{4}-\d{2}-\d{2}$/.test(bDate) && bDate < fromISO) return;
+          const oldestHistDate = hist.length ? (hist[hist.length - 1].date_time || hist[hist.length - 1].timestamp || '') : '';
+          const bDate =
+            parseAnyDateToISO(d.booking_date) ||
+            parseAnyDateToISO(d.order_information && d.order_information.order_date) ||
+            parseAnyDateToISO(oldestHistDate) ||
+            (list.length === 1 ? parseAnyDateToISO(detailsObj.booking_date || detailsObj.order_date) : '');
+          // STRICT DATE GUARD: Never default missing/unparseable dates to today!
+          if (!bDate || bDate < fromISO || bDate > toISO) return;
           seenCN.add(cn);
           const parsed = parseSonicShipmentDetails(d);
           if (parsed.normalizedState === 'cancelled' && !existingCNSet.has(cn)) return;
@@ -1168,7 +1186,7 @@
             address: parsed.consigneeAddress || '',
             itemDescription: parsed.itemSummary || '',
             codAmount: Math.round(amtNum),
-            dispatchDate: /^\d{4}-\d{2}-\d{2}$/.test(bDate) ? bDate : toISO,
+            dispatchDate: bDate,
             status: mapNormalizedToAppStatus(parsed.normalizedState),
             courierStatus: parsed.liveStatus || ''
           });
