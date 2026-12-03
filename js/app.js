@@ -13,12 +13,12 @@
   const App = (global.DispatchApp = global.DispatchApp || {});
 
   const VIEW_TITLES = {
-    dashboard: 'Dashboard',
+    dashboard: 'Home',
     overview: 'Orders',
-    upload: 'Upload Sheet',
+    upload: 'Import Sheet',
     returns: 'Scanner',
-    alerts: 'Alerts',
-    reports: 'Reports',
+    alerts: 'Stuck Orders',
+    reports: 'Payouts & Reports',
     settings: 'Settings'
   };
 
@@ -46,6 +46,7 @@
     pendingCSVFormat: '',
     alertTab: 'critical10',
     alertCourier: 'All',
+    stlScope: 'All',
     activeDrawerCN: '',
     activeDrawerCourier: '',
     lastDupCN: '',
@@ -275,20 +276,30 @@
     const sumCod = (fn) => listForCod.reduce((acc, p) => (fn(p) ? acc + (Number(p.codAmount) || 0) : acc), 0);
     const fmtCod = (v) => `Rs. ${Math.round(v).toLocaleString()}`;
     const codTotal = sumCod((p) => p.status !== 'Cancelled');
-    const codBooked = sumCod((p) => p.status === 'Booked / Pickup');
-    const codTransit = sumCod((p) => p.status === 'In Transit');
-    const codDelivered = sumCod((p) => p.status === 'Delivered');
-    const codReturned = sumCod((p) => p.status === 'Returned & Verified');
-    const codRto = sumCod((p) => p.status === 'Return In Transit');
+    const codBooked = sum.bookedCodAmount !== undefined ? sum.bookedCodAmount : sumCod((p) => p.status === 'Booked / Pickup');
+    const codTransit = sum.inTransitCodAmount !== undefined ? sum.inTransitCodAmount : sumCod((p) => p.status === 'In Transit');
+    const codDelivered = sum.deliveredCodAmount !== undefined ? sum.deliveredCodAmount : sumCod((p) => p.status === 'Delivered');
+    const codReturned = sum.returnedCodAmount !== undefined ? sum.returnedCodAmount : sumCod((p) => p.status === 'Returned & Verified');
+    const codRto = sum.rtoCodAmount !== undefined ? sum.rtoCodAmount : sumCod((p) => p.status === 'Return In Transit');
+
+    // Update Today's Live Activity Strip (always reflects true Today counts across all parcels)
+    const allSum = App.Aging.summarize(App.Storage.getParcels());
+    if ($('pulse-booked-today')) $('pulse-booked-today').textContent = (allSum.bookedToday || 0).toLocaleString();
+    if ($('pulse-dispatched-today')) $('pulse-dispatched-today').textContent = (allSum.dispatchedTodayByUs || 0).toLocaleString();
+    if ($('pulse-returned-today')) $('pulse-returned-today').textContent = (allSum.returnedToday || 0).toLocaleString();
+    if ($('pulse-delivered-today')) $('pulse-delivered-today').textContent = (allSum.deliveredToday || 0).toLocaleString();
+
+    // Keep Scanner Mode Queue Pill Live
+    updateScannerModeBanner(allSum);
 
     if (ui.dashMode === 'dispatch_returns') {
-      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Pending (Load Sheet)';
+      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Pending to Scan';
       if ($('dkpi-card-1')) $('dkpi-card-1').setAttribute('data-jump-status', 'booked');
       $('dkpi-total').textContent = sum.booked.toLocaleString();
       $('dkpi-pill-total').textContent = sum.booked > 0 ? 'To Scan' : 'Clear';
       if ($('dkpi-cod-1')) $('dkpi-cod-1').textContent = fmtCod(codBooked);
 
-      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'Dispatched (In Transit)';
+      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In Transit';
       if ($('dkpi-card-2')) $('dkpi-card-2').setAttribute('data-jump-status', 'normal');
       $('dkpi-transit').textContent = activeCount.toLocaleString();
       $('dkpi-pill-transit').textContent = `${transitPct}%`;
@@ -300,25 +311,25 @@
       $('dkpi-pill-booked').textContent = `${returnPct}%`;
       if ($('dkpi-cod-3')) $('dkpi-cod-3').textContent = fmtCod(codReturned);
 
-      if ($('dkpi-lbl-4')) $('dkpi-lbl-4').textContent = 'RTO / Return Transit';
+      if ($('dkpi-lbl-4')) $('dkpi-lbl-4').textContent = 'Returning (RTO)';
       if ($('dkpi-card-4')) $('dkpi-card-4').setAttribute('data-jump-status', 'rto');
       $('dkpi-delivered').textContent = sum.rto.toLocaleString();
       $('dkpi-pill-delivered').textContent = `${rtoPct}%`;
       if ($('dkpi-cod-4')) $('dkpi-cod-4').textContent = fmtCod(codRto);
     } else {
-      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Total orders';
+      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Total Orders';
       if ($('dkpi-card-1')) $('dkpi-card-1').setAttribute('data-jump-status', 'all');
       $('dkpi-total').textContent = totalCount.toLocaleString();
       $('dkpi-pill-total').textContent = sum.returnedVerified > 0 ? `${sum.returnedVerified} ret` : 'Live';
       if ($('dkpi-cod-1')) $('dkpi-cod-1').textContent = fmtCod(codTotal);
 
-      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In transit';
+      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In Transit';
       if ($('dkpi-card-2')) $('dkpi-card-2').setAttribute('data-jump-status', 'normal');
       $('dkpi-transit').textContent = activeCount.toLocaleString();
       $('dkpi-pill-transit').textContent = `${transitPct}%`;
       if ($('dkpi-cod-2')) $('dkpi-cod-2').textContent = fmtCod(codTransit);
 
-      if ($('dkpi-lbl-3')) $('dkpi-lbl-3').textContent = 'Pending (Load)';
+      if ($('dkpi-lbl-3')) $('dkpi-lbl-3').textContent = 'Pending';
       if ($('dkpi-card-3')) $('dkpi-card-3').setAttribute('data-jump-status', 'booked');
       $('dkpi-booked').textContent = sum.booked.toLocaleString();
       $('dkpi-pill-booked').textContent = sum.booked > 0 ? 'Pending' : 'Clear';
@@ -844,32 +855,49 @@
 
   function renderSettlementsSection(parcels) {
     if (!$('settlement-tracker-panel') || !App.Storage.getSettlements) return;
-    const settlements = App.Storage.getSettlements();
+    const allSettlements = App.Storage.getSettlements();
+    const scope = ui.stlScope || 'All';
+    const matchScope = (courierStr) =>
+      scope === 'All' || String(courierStr || '').toLowerCase().includes(scope.toLowerCase());
+
+    const settlements = allSettlements.filter((s) => matchScope(s.courier));
     const fmt = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString();
 
+    // Strict Delivered-only parcel accounting so Delivered === Paid + Pending ALWAYS!
     let totalDelCod = 0;
     let totalDelCount = 0;
     let totalPaidParcelCod = 0;
     let totalUnpaidParcelCod = 0;
+    let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
     const delCodByCourier = {};
     const paidParcelCodByCourier = {};
     const unpaidParcelCodByCourier = {};
+
     (parcels || []).forEach((p) => {
-      if (p.status === 'Delivered') {
-        const amt = Number(p.codAmount) || 0;
-        const c = String(p.courier || 'Other');
-        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
-        totalDelCod += amt;
-        totalDelCount++;
-        delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
-        if (hasChq) {
-          totalPaidParcelCod += amt;
-          paidParcelCodByCourier[c] = (paidParcelCodByCourier[c] || 0) + amt;
-        } else {
-          totalUnpaidParcelCod += amt;
-          unpaidParcelCodByCourier[c] = (unpaidParcelCodByCourier[c] || 0) + amt;
-        }
+      if (p.status !== 'Delivered') return;
+      const c = String(p.courier || 'Other');
+      const isLcs = c.toLowerCase().includes('leopard');
+      const isTrax = c.toLowerCase().includes('trax');
+      const amt = Number(p.codAmount) || 0;
+      const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+
+      // Always track overall courier unpaid/paid breakdown for subtitles
+      delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
+      if (hasChq) {
+        paidParcelCodByCourier[c] = (paidParcelCodByCourier[c] || 0) + amt;
+        if (isTrax) paidTrax++;
+        else if (isLcs) paidLcs++;
+      } else {
+        unpaidParcelCodByCourier[c] = (unpaidParcelCodByCourier[c] || 0) + amt;
+        if (isTrax) unpaidTrax++;
+        else if (isLcs) unpaidLcs++;
       }
+
+      if (!matchScope(c)) return;
+      totalDelCod += amt;
+      totalDelCount++;
+      if (hasChq) totalPaidParcelCod += amt;
+      else totalUnpaidParcelCod += amt;
     });
 
     let totalSettledGross = 0;
@@ -880,76 +908,78 @@
     let totalRtoFee = 0;
     const settledGrossByCourier = {};
     const netReceivedByCourier = {};
-    settlements.forEach((s) => {
+    allSettlements.forEach((s) => {
       const c = String(s.courier || 'Other');
+      settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
+      netReceivedByCourier[c] = (netReceivedByCourier[c] || 0) + (Number(s.netReceived) || 0);
+      if (!matchScope(c)) return;
       totalSettledGross += Number(s.grossCod) || 0;
       totalNetReceived += Number(s.netReceived) || 0;
       totalDeductions += Number(s.totalDeduction) || 0;
       totalTax += Number(s.taxDeducted) || 0;
       totalShipping += Number(s.shippingFee) || 0;
       totalRtoFee += Number(s.rtoOtherDeduction) || 0;
-      settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
-      netReceivedByCourier[c] = (netReceivedByCourier[c] || 0) + (Number(s.netReceived) || 0);
     });
 
     const calcOwes = (c) => {
-      if ((paidParcelCodByCourier[c] || 0) > 0) return unpaidParcelCodByCourier[c] || 0;
+      if ((paidParcelCodByCourier[c] || 0) > 0 || (unpaidParcelCodByCourier[c] || 0) < (delCodByCourier[c] || 0)) {
+        return unpaidParcelCodByCourier[c] || 0;
+      }
       return Math.max(0, (delCodByCourier[c] || 0) - (settledGrossByCourier[c] || 0));
     };
     const traxOwes = calcOwes('Trax');
     const lcsOwes = calcOwes('Leopards');
-    const totalOwes =
-      totalPaidParcelCod > 0
-        ? totalUnpaidParcelCod
-        : Math.max(0, totalDelCod - totalSettledGross);
-    const effectiveSettledGross = Math.max(totalSettledGross, totalPaidParcelCod);
+    const hasParcelTracking = totalPaidParcelCod > 0;
+    const totalOwes = hasParcelTracking
+      ? totalUnpaidParcelCod
+      : Math.max(0, totalDelCod - totalSettledGross);
+    const effectiveSettledGross = hasParcelTracking ? totalPaidParcelCod : Math.min(totalDelCod, totalSettledGross);
     const dedPct = totalSettledGross > 0 ? ((totalDeductions / totalSettledGross) * 100).toFixed(1) : '0.0';
 
     if ($('stl-gross-delivered')) $('stl-gross-delivered').textContent = fmt(totalDelCod);
-    if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount} delivered parcels`;
+    if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount.toLocaleString()} delivered parcels (${scope})`;
     if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
-    if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
+    if ($('stl-owes-breakdown')) {
+      $('stl-owes-breakdown').textContent =
+        scope === 'All'
+          ? `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`
+          : `${scope} unpaid delivered balance`;
+    }
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
-    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(effectiveSettledGross)}`;
+    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Paid Gross: ${fmt(effectiveSettledGross)}`;
     if ($('stl-net-courier-sub')) {
-      $('stl-net-courier-sub').textContent = `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`;
+      $('stl-net-courier-sub').textContent =
+        scope === 'All'
+          ? `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`
+          : `${settlements.length} ${scope} payout batch(es)`;
     }
     if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
     if ($('stl-deduction-breakdown')) {
-      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
+      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)}`;
+    }
+    if ($('stl-recon-equation')) {
+      $('stl-recon-equation').textContent = `${fmt(totalDelCod)} = ${fmt(effectiveSettledGross)} Paid + ${fmt(totalOwes)} Pending`;
     }
     if ($('stl-cheque-parcel-summary')) {
-      let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
-      (parcels || []).forEach((p) => {
-        const isLcs = String(p.courier || '').toLowerCase().includes('leopard');
-        const isTrax = String(p.courier || '').toLowerCase().includes('trax');
-        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
-        if (hasChq) {
-          if (isTrax) paidTrax++;
-          else if (isLcs) paidLcs++;
-        } else if (p.status === 'Delivered') {
-          if (isTrax) unpaidTrax++;
-          else if (isLcs) unpaidLcs++;
-        }
-      });
       const totalPaidP = paidTrax + paidLcs;
       const totalUnpaidP = unpaidTrax + unpaidLcs;
       $('stl-cheque-parcel-summary').textContent =
-        `Cheque Issued: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Unpaid Delivered: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
+        `Paid: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Pending: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
     }
 
     const ppTbody = $('parcel-payouts-tbody');
+    const ppMob = $('parcel-payouts-mobile');
     if (ppTbody) {
       const stFilter = $('pp-filter-status') ? $('pp-filter-status').value : 'paid';
       const crFilter = $('pp-filter-courier') ? $('pp-filter-courier').value : 'All';
       const qFilter = ($('pp-filter-search') ? $('pp-filter-search').value : '').trim().toLowerCase();
 
       const filteredPP = (parcels || []).filter((p) => {
+        if (p.status !== 'Delivered') return false;
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (stFilter === 'paid' && !hasChq) return false;
-        if (stFilter === 'unpaid' && (p.status !== 'Delivered' || hasChq)) return false;
-        if (stFilter === 'all' && p.status !== 'Delivered' && !hasChq) return false;
-        if (crFilter !== 'All' && String(p.courier || '').toLowerCase() !== crFilter.toLowerCase()) return false;
+        if (stFilter === 'unpaid' && hasChq) return false;
+        if (crFilter !== 'All' && !String(p.courier || '').toLowerCase().includes(crFilter.toLowerCase())) return false;
         if (qFilter) {
           const hay = `${p.trackingNumber || ''} ${p.orderId || ''} ${p.customerName || ''} ${p.destinationCity || ''} ${p.chequeNo || ''} ${p.courier || ''}`.toLowerCase();
           if (!hay.includes(qFilter)) return false;
@@ -962,11 +992,11 @@
         $('pp-count-badge').textContent = `${filteredPP.length} parcels • ${fmt(sumCod)}`;
       }
       if (!filteredPP.length) {
-        ppTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">${
-          stFilter === 'paid'
-            ? 'Abhi koi paid parcel mark nahi hai. Desktop app par "Fetch Cheques (API)" chalayein ya Parcel-Level Cheque CSV import karein.'
-            : 'Is filter mein koi parcel nahi mila.'
-        }</td></tr>`;
+        const emptyMsg = stFilter === 'paid'
+          ? 'No paid parcels in this filter yet. Click "Sync Payouts (API)" or import a Cheque CSV.'
+          : 'No unpaid delivered parcels in this filter — all clear!';
+        ppTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">${emptyMsg}</td></tr>`;
+        if (ppMob) ppMob.innerHTML = `<div class="empty-state" style="padding:20px;">${emptyMsg}</div>`;
       } else {
         const showRows = filteredPP.slice(0, 300);
         ppTbody.innerHTML =
@@ -976,14 +1006,14 @@
               const isProc = /process/i.test(String(p.paymentStatus || ''));
               const badge = hasChq
                 ? isProc
-                  ? `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e;">Processing</span>`
-                  : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--green-bg); color:var(--green-text);">Paid</span>`
-                : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fff7ed; color:#c2410c;">Unpaid</span>`;
+                  ? `<span class="chip chip-amber">Processing</span>`
+                  : `<span class="chip chip-green">Paid</span>`
+                : `<span class="chip chip-yellow">Unpaid</span>`;
               const ord = p.orderId ? (String(p.orderId).startsWith('#') ? p.orderId : `#${p.orderId}`) : '';
               return `
                 <tr>
                   <td>
-                    <div class="mono" style="font-weight:700; font-size:12px;">${esc(p.trackingNumber)}</div>
+                    <button type="button" class="cn-btn mono" data-action="track" data-cn="${esc(p.trackingNumber)}" data-courier="${esc(p.courier)}">${esc(p.trackingNumber)}</button>
                     ${ord ? `<div style="font-size:11px; color:var(--text-muted);">${esc(ord)}</div>` : ''}
                   </td>
                   <td><strong>${esc(p.courier || '—')}</strong></td>
@@ -1000,8 +1030,45 @@
             })
             .join('') +
           (filteredPP.length > 300
-            ? `<tr><td colspan="8" style="text-align:center; padding:10px; font-size:11.5px; color:var(--text-muted);">Showing first 300 of ${filteredPP.length} parcels — use Search or Courier filter above to narrow down.</td></tr>`
+            ? `<tr><td colspan="8" style="text-align:center; padding:10px; font-size:11.5px; color:var(--text-muted);">Showing first 300 of ${filteredPP.length} parcels — use Search above to narrow down.</td></tr>`
             : '');
+
+        if (ppMob) {
+          ppMob.innerHTML = showRows
+            .slice(0, 120)
+            .map((p) => {
+              const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+              const isProc = /process/i.test(String(p.paymentStatus || ''));
+              const badge = hasChq
+                ? isProc
+                  ? `<span class="chip chip-amber">Processing</span>`
+                  : `<span class="chip chip-green">Paid</span>`
+                : `<span class="chip chip-yellow">Unpaid</span>`;
+              const ord = p.orderId ? (String(p.orderId).startsWith('#') ? p.orderId : `#${p.orderId}`) : p.courier;
+              return `
+                <div class="mobile-row">
+                  <div class="mob-card-top">
+                    <div class="shipment-cell" style="min-width:0;">
+                      ${courierThumbHTML(p.courier)}
+                      <div style="min-width:0;">
+                        <button type="button" class="cn-btn mono" data-action="track" data-cn="${esc(p.trackingNumber)}" data-courier="${esc(p.courier)}">${esc(p.trackingNumber)}</button>
+                        <div style="font-size:11.5px; color:var(--text-muted);">${esc(ord)} &bull; ${esc(p.customerName || p.destinationCity || '')}</div>
+                      </div>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;">
+                      <div class="mono" style="font-weight:700; font-size:13.5px; color:var(--text-primary);">${fmt(p.codAmount)}</div>
+                      <div style="margin-top:3px;">${badge}</div>
+                    </div>
+                  </div>
+                  <div class="mob-card-bottom">
+                    <span class="mono" style="font-size:11px; color:var(--text-muted);">${p.chequeNo ? 'Chq: ' + esc(p.chequeNo) : 'Delivered ' + esc(p.dispatchDate || '')}</span>
+                    <button type="button" class="btn btn-sm" data-toggle-parcel-paid="${esc(p.id)}" data-currently-paid="${hasChq ? '1' : '0'}" style="height:28px; padding:0 10px; font-size:11px;">${hasChq ? 'Unmark' : 'Mark Paid'}</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
       }
     }
 
@@ -1640,6 +1707,23 @@
     });
   }
 
+  function updateScannerModeBanner(sumObj) {
+    const banner = $('scanner-mode-banner');
+    if (!banner) return;
+    const s = sumObj || App.Aging.summarize(App.Storage.getParcels());
+    const isDisp = ui.scannerMode === 'dispatch';
+    banner.className = `scanner-mode-banner ${isDisp ? 'mode-dispatch' : 'mode-return'}`;
+    if ($('scanner-mode-pill')) $('scanner-mode-pill').textContent = isDisp ? 'DISPATCH OUT' : 'RETURN IN';
+    if ($('scanner-mode-desc')) {
+      $('scanner-mode-desc').textContent = isDisp
+        ? 'Scanning Pending parcels out to courier'
+        : 'Scanning returned parcels back into warehouse';
+    }
+    if ($('scanner-mode-queue')) {
+      $('scanner-mode-queue').textContent = isDisp ? `${s.booked || 0} pending` : `${s.rto || 0} returning`;
+    }
+  }
+
   function switchScannerModeUI(targetMode) {
     ui.scannerMode = targetMode;
     document.querySelectorAll('#scanner-mode-tabs .mode-tab').forEach((btn) => {
@@ -1649,9 +1733,10 @@
     if (sub) {
       sub.textContent =
         targetMode === 'dispatch'
-          ? 'DISPATCH MODE — Scan Pending load-sheet parcels to move into Processing'
-          : 'RETURN MODE — Scan physical returned parcels to verify in warehouse';
+          ? 'Scan Pending parcels out to courier (Dispatch Out)'
+          : 'Scan physical returned parcels back into warehouse (Return In)';
     }
+    updateScannerModeBanner();
   }
 
   function undoSessionScan(cn, prevSnapshot) {
@@ -2048,19 +2133,28 @@
       ? [p.orderId, p.customerPhone, p.address || p.destinationCity].filter(Boolean).join(' • ')
       : 'External CN lookup';
 
-    // Show local contact buttons + sheet COD/Status pills immediately!
+    // Show local contact buttons + Copy CN + sheet COD/Status pills immediately!
     const localDigits = String((p && p.customerPhone) || '').replace(/[^\d]/g, '');
+    const copyBtnHTML = `<button type="button" class="btn btn-sm" id="btn-drawer-copy-cn">Copy CN</button>`;
     if (localDigits) {
       const wa = localDigits.startsWith('0') ? '92' + localDigits.slice(1) : localDigits;
       const waText = encodeURIComponent(
-        `Assalam o Alaikum ${(p && p.customerName) || ''}, aapka REED order ${(p && p.orderId) || ''}${p && p.itemDescription ? ' (' + p.itemDescription + ')' : ''} via ${courier} (CN: ${cn}) ke baray mein follow-up hai. Shukriya!`
+        `Assalam-o-Alaikum ${(p && p.customerName) || ''}, aapka order ${(p && p.orderId) || ''}${p && p.itemDescription ? ' (' + p.itemDescription + ')' : ''} via ${courier} (CN: ${cn}${p && p.codAmount ? ', COD Rs. ' + Number(p.codAmount).toLocaleString() : ''}) delivery ke liye mojood hai. Kindly rider ki call receive kar lein. Shukriya!`
       );
       $('drawer-contact-btns').innerHTML = `
         <a href="tel:${esc(localDigits)}" class="btn btn-sm">Call</a>
         <a href="https://wa.me/${esc(wa)}?text=${waText}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">WhatsApp</a>
+        ${copyBtnHTML}
       `;
     } else {
-      $('drawer-contact-btns').innerHTML = '';
+      $('drawer-contact-btns').innerHTML = copyBtnHTML;
+    }
+    if ($('btn-drawer-copy-cn')) {
+      $('btn-drawer-copy-cn').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cn).then(() => toast(`Copied CN: ${cn}`)).catch(() => {});
+        }
+      });
     }
 
     const initPills = [];
@@ -2720,18 +2814,47 @@
       $('scanner-mode-tabs').addEventListener('click', (e) => {
         const b = e.target.closest('[data-scanner-mode]');
         if (!b) return;
-        ui.scannerMode = b.getAttribute('data-scanner-mode');
-        $('scanner-mode-tabs').querySelectorAll('[data-scanner-mode]').forEach((x) => x.classList.toggle('active', x === b));
+        const mode = b.getAttribute('data-scanner-mode');
+        switchScannerModeUI(mode);
+        setScanFeedbackActions([]);
         const fbCard = $('scan-feedback-card');
         fbCard.className = 'scan-feedback-card';
-        if (ui.scannerMode === 'dispatch') {
-          $('scan-fb-title').textContent = 'Dispatch Scan (Load Sheet → Processing)';
-          $('scan-fb-sub').textContent = 'Scan Pending load-sheet parcels to move them into Processing';
+        if (mode === 'dispatch') {
+          $('scan-fb-title').textContent = 'Ready for Dispatch Out';
+          $('scan-fb-sub').textContent = 'Scan Pending parcels with camera or USB gun to mark Dispatched';
         } else {
-          $('scan-fb-title').textContent = 'Ready to scan returns';
-          $('scan-fb-sub').textContent = 'Start camera or use USB barcode gun';
+          $('scan-fb-title').textContent = 'Ready for Return In';
+          $('scan-fb-sub').textContent = 'Scan returned parcels with camera or USB gun to verify in warehouse';
         }
         $('inp-return-scan').focus();
+      });
+    }
+
+    // Today's Live Pulse Strip Quick Actions
+    if ($('today-pulse-strip')) {
+      $('today-pulse-strip').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pulse-action]');
+        if (!b) return;
+        const act = b.getAttribute('data-pulse-action');
+        const today = App.Aging.getTodayISO();
+        if (act === 'scanned_in_today') {
+          ui.dateFrom = '';
+          ui.dateTo = '';
+          switchView('overview');
+          setStatusTab('returned');
+        } else if (act === 'delivered_today') {
+          ui.dateFrom = '';
+          ui.dateTo = '';
+          switchView('overview');
+          setStatusTab('delivered');
+        } else {
+          ui.dateFrom = today;
+          ui.dateTo = today;
+          if ($('filter-date-from')) $('filter-date-from').value = today;
+          if ($('filter-date-to')) $('filter-date-to').value = today;
+          switchView('overview');
+          setStatusTab(act === 'scanned_out_today' ? 'normal' : 'all');
+        }
       });
     }
 
@@ -3087,25 +3210,37 @@
     if ($('pp-filter-search')) {
       $('pp-filter-search').addEventListener('input', () => renderSettlementsSection(App.Storage.getParcels()));
     }
-    if ($('parcel-payouts-tbody')) {
-      $('parcel-payouts-tbody').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-toggle-parcel-paid]');
-        if (!btn || !App.Storage.setParcelPaymentStatus) return;
-        const pid = btn.getAttribute('data-toggle-parcel-paid');
-        const wasPaid = btn.getAttribute('data-currently-paid') === '1';
-        App.Storage.setParcelPaymentStatus(pid, !wasPaid);
-        renderAll();
-        toast(wasPaid ? 'Parcel marked Unpaid.' : 'Parcel marked Paid!', wasPaid ? 'info' : 'success');
+    if ($('stl-courier-scope-tabs')) {
+      $('stl-courier-scope-tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-stl-scope]');
+        if (!b) return;
+        ui.stlScope = b.getAttribute('data-stl-scope') || 'All';
+        $('stl-courier-scope-tabs').querySelectorAll('[data-stl-scope]').forEach((x) => x.classList.toggle('active', x === b));
+        if ($('pp-filter-courier')) $('pp-filter-courier').value = ui.stlScope;
+        renderSettlementsSection(App.Storage.getParcels());
       });
     }
+    ['parcel-payouts-tbody', 'parcel-payouts-mobile'].forEach((boxId) => {
+      if ($(boxId)) {
+        $(boxId).addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-toggle-parcel-paid]');
+          if (!btn || !App.Storage.setParcelPaymentStatus) return;
+          const pid = btn.getAttribute('data-toggle-parcel-paid');
+          const wasPaid = btn.getAttribute('data-currently-paid') === '1';
+          App.Storage.setParcelPaymentStatus(pid, !wasPaid);
+          renderAll();
+          toast(wasPaid ? 'Parcel marked Unpaid.' : 'Parcel marked Paid!', wasPaid ? 'info' : 'success');
+        });
+      }
+    });
     const openChequeOrdersView = (tabKey) => {
       if ($('filter-search')) $('filter-search').value = '';
-      if ($('filter-courier')) $('filter-courier').value = 'All';
+      if ($('filter-courier')) $('filter-courier').value = ui.stlScope || 'All';
       if ($('filter-date-from')) $('filter-date-from').value = '';
       if ($('filter-date-to')) $('filter-date-to').value = '';
       ui.dateFrom = '';
       ui.dateTo = '';
-      setActiveNav('overview');
+      switchView('overview');
       setStatusTab(tabKey);
     };
     if ($('btn-view-cheque-paid')) {

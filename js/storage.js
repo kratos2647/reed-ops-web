@@ -261,6 +261,16 @@
           changed = true;
         }
       }
+      // Auto-heal: if a parcel already has a confirmed COD Cheque / Paid status, it MUST be Delivered!
+      if (
+        (p.status === 'In Transit' || p.status === 'Booked / Pickup') &&
+        (Boolean(p.chequeNo) || /^paid$|^processing$/i.test(String(p.paymentStatus || '').trim()))
+      ) {
+        p.status = 'Delivered';
+        p.deliveredAt = p.deliveredAt || p.chequeDate || nowISO;
+        p.updatedAt = nowISO;
+        changed = true;
+      }
     }
     return changed;
   }
@@ -558,6 +568,7 @@
         itemDescription: cleanStr(row.itemDescription || row.productDescription || '', 240),
         codAmount: Number(row.codAmount) || 0,
         courierStatus: cleanStr(row.courierStatus, 80),
+        bookingDate: cleanStr(row.bookingDate || row.dispatchDate, 20) || App.Aging.getTodayISO(),
         dispatchDate: cleanStr(row.dispatchDate, 20) || App.Aging.getTodayISO(),
         status: finalStatus === 'Returned & Verified' ? 'Return In Transit' : finalStatus,
         returnedAt: null,
@@ -667,12 +678,16 @@
     if (parcel.status === 'Booked / Pickup') {
       const prevSnapshot = {
         status: parcel.status,
+        bookingDate: parcel.bookingDate || parcel.dispatchDate,
         dispatchDate: parcel.dispatchDate,
         dispatchedAt: parcel.dispatchedAt || null,
         dispatchScanned: Boolean(parcel.dispatchScanned),
         courierStatus: parcel.courierStatus || ''
       };
       const nowISO = new Date().toISOString();
+      if (!parcel.bookingDate && parcel.dispatchDate) {
+        parcel.bookingDate = parcel.dispatchDate;
+      }
       parcel.status = 'In Transit';
       parcel.dispatchDate = App.Aging.getTodayISO();
       parcel.dispatchedAt = nowISO;
@@ -1208,10 +1223,14 @@
       const newNo = cleanStr(u.chequeNo || '', 60);
       const newDate = cleanStr(u.chequeDate || '', 20);
       const newStatus = cleanStr(u.paymentStatus || 'Paid', 30);
-      if (p.chequeNo !== newNo || p.paymentStatus !== newStatus || (newDate && p.chequeDate !== newDate)) {
+      if (p.chequeNo !== newNo || p.paymentStatus !== newStatus || (newDate && p.chequeDate !== newDate) || (p.status !== 'Delivered' && p.status !== 'Returned & Verified' && p.status !== 'Cancelled')) {
         if (newNo) p.chequeNo = newNo;
         if (newDate) p.chequeDate = newDate;
         p.paymentStatus = newStatus;
+        if (p.status === 'In Transit' || p.status === 'Booked / Pickup') {
+          p.status = 'Delivered';
+          p.deliveredAt = p.deliveredAt || newDate || nowISO;
+        }
         p.updatedAt = nowISO;
         updated++;
       }

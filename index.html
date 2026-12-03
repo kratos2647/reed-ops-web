@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>REED &mdash; Operations Portal</title>
-  <meta name="description" content="REED E-Commerce Dispatch, Load/Receiving Sheets, Live Tracking (Trax Sonic & Leopards), 5d/10d SLA Alerts, and Return Scanner." />
-  <meta name="theme-color" content="#1F1C18" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>REEDOPS &mdash; Operations &amp; Payouts</title>
+  <meta name="description" content="REEDOPS Clean Operations Ecosystem: Live Leopards & Trax Sync, Dispatch & Return Scanner, Overdue Follow-ups, and COD Bank Payouts." />
+  <meta name="theme-color" content="#F9F7F3" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <link rel="icon" type="image/png" href="assets/virsa-icon.png" />
@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=71" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=80" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -27,7 +27,7 @@
   <div id="lock-overlay" class="lock-overlay" role="dialog" aria-modal="true" aria-label="VIRSA Lock Screen">
     <div class="lock-card">
       <div class="lock-logo" style="width:68px; height:68px; border-radius:50%; overflow:hidden; margin:0 auto 14px; padding:0; background:transparent; box-shadow:0 6px 20px rgba(28,25,23,0.16);"><img src="assets/virsa-icon.png" alt="REED" style="width:100%; height:100%; object-fit:cover;" /></div>
-      <h2 id="lock-title" style="margin:0 0 4px; font-size:18px; color:var(--text-primary);">REED Ops Login</h2>
+      <h2 id="lock-title" class="editorial-heading" style="margin:0 0 4px; font-size:21px; color:var(--text-primary);">REEDOPS Sign In</h2>
       <p id="lock-subtitle" style="margin:0 0 14px; font-size:12.5px; color:var(--text-muted);">Sign in with your Staff ID &amp; Password or Admin PIN.</p>
       <form id="lock-unlock-form" autocomplete="off">
         <div id="lock-staff-fields" style="display:none; flex-direction:column; gap:8px; margin-bottom:6px; text-align:left;">
@@ -52,19 +52,19 @@
        ====================================================================== -->
   <aside class="sidebar" aria-label="Navigation">
     <div class="sidebar-profile">
-      <div class="virsa-avatar"><img src="assets/virsa-icon.png" alt="REED" /></div>
+      <div class="virsa-avatar"><img src="assets/virsa-icon.png" alt="REEDOPS" /></div>
       <div style="min-width:0;">
-        <div class="profile-name">REED</div>
-        <div class="profile-sub" id="sidebar-operator-name">REED Station</div>
+        <div class="profile-name">REEDOPS</div>
+        <div class="profile-sub" id="sidebar-operator-name">Operations Desk</div>
       </div>
     </div>
 
-    <div class="nav-group-label">Menu</div>
+    <div class="nav-group-label">Operations</div>
 
     <button type="button" class="nav-item active" data-nav="dashboard">
       <span class="nav-item-left">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>
-        <span>Dashboard</span>
+        <span>Home</span>
       </span>
     </button>
 
@@ -72,13 +72,6 @@
       <span class="nav-item-left">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         <span>Orders</span>
-      </span>
-    </button>
-
-    <button type="button" class="nav-item" data-nav="upload">
-      <span class="nav-item-left">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        <span>Upload Sheet</span>
       </span>
     </button>
 
@@ -90,20 +83,27 @@
       <span class="nav-count" id="nav-count-returns">0</span>
     </button>
 
+    <button type="button" class="nav-item" data-nav="reports">
+      <span class="nav-item-left">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+        <span>Payouts &amp; Reports</span>
+      </span>
+    </button>
+
+    <div class="nav-group-label" style="margin-top:8px;">Manage</div>
+
     <button type="button" class="nav-item" data-nav="alerts">
       <span class="nav-item-left">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-        <span>Alerts</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Stuck Orders</span>
       </span>
       <span class="nav-count danger" id="nav-count-alerts">0</span>
     </button>
 
-    <div class="nav-group-label" style="margin-top:6px;">Tools</div>
-
-    <button type="button" class="nav-item" data-nav="reports">
+    <button type="button" class="nav-item" data-nav="upload">
       <span class="nav-item-left">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <span>Reports</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Import Sheet</span>
       </span>
     </button>
 
@@ -131,14 +131,14 @@
   <header class="topbar">
     <div class="topbar-left">
       <div class="mobile-brand">
-        <span class="mobile-wordmark"><span class="wordmark-dot"></span>REED</span>
+        <span class="mobile-wordmark"><span class="wordmark-dot"></span>REEDOPS</span>
       </div>
 
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        <span>Menu</span>
+        <span>REEDOPS</span>
         <span style="color:var(--border-strong);">&rsaquo;</span>
-        <strong id="breadcrumb-current">Dashboard</strong>
+        <strong id="breadcrumb-current">Home</strong>
       </nav>
     </div>
 
@@ -214,23 +214,47 @@
     <section id="view-dashboard" class="view-section active">
       <div class="dash-head">
         <div>
-          <h1 class="dash-greeting">Hello, <span id="dash-hello-name">VIRSA</span></h1>
-          <p class="page-sub">Live dispatch, load sheets &amp; return summary</p>
+          <h1 class="dash-greeting editorial-heading">Assalam-o-Alaikum, <span id="dash-hello-name">VIRSA</span></h1>
+          <p class="page-sub">Live Leopards &amp; Trax orders, warehouse scans &amp; COD summary</p>
         </div>
         <div class="btn-group">
-          <button type="button" id="btn-dash-verify-courier" class="btn" title="Check Courier API for scanned parcels &amp; detect handover/courier issues">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <span id="lbl-dash-verify-courier">Verify Courier Scans</span>
+          <button type="button" class="btn" data-nav-jump="returns">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+            <span>Open Scanner</span>
           </button>
-          <button type="button" class="btn" data-nav-jump="upload">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span>Upload Sheet</span>
+          <button type="button" id="btn-dash-verify-courier" class="btn" title="Check Courier API for scanned parcels &amp; handover status">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span id="lbl-dash-verify-courier">Check Handover</span>
           </button>
           <button type="button" id="btn-dash-new-order" class="btn btn-primary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>New Order</span>
           </button>
         </div>
+      </div>
+
+      <!-- Today's Live Warehouse Activity Strip (Clear separation of Courier Bookings vs Our Physical Scans!) -->
+      <div class="today-pulse-strip" id="today-pulse-strip">
+        <button type="button" class="pulse-pill" data-pulse-action="booked_today">
+          <span class="pulse-dot amber"></span>
+          <span class="pulse-lbl">Booked Today</span>
+          <strong class="mono pulse-val" id="pulse-booked-today">0</strong>
+        </button>
+        <button type="button" class="pulse-pill" data-pulse-action="scanned_out_today">
+          <span class="pulse-dot blue"></span>
+          <span class="pulse-lbl">Scanned Out (Us)</span>
+          <strong class="mono pulse-val" id="pulse-dispatched-today">0</strong>
+        </button>
+        <button type="button" class="pulse-pill" data-pulse-action="scanned_in_today">
+          <span class="pulse-dot purple"></span>
+          <span class="pulse-lbl">Returns Scanned</span>
+          <strong class="mono pulse-val" id="pulse-returned-today">0</strong>
+        </button>
+        <button type="button" class="pulse-pill" data-pulse-action="delivered_today">
+          <span class="pulse-dot green"></span>
+          <span class="pulse-lbl">Delivered Today</span>
+          <strong class="mono pulse-val" id="pulse-delivered-today">0</strong>
+        </button>
       </div>
 
       <!-- Dashboard View Mode (Dispatch & Returns vs Overall) + Date Range Filter -->
@@ -427,7 +451,7 @@
     <section id="view-overview" class="view-section">
       <div class="page-head">
         <div>
-          <h1 class="page-title">Orders</h1>
+          <h1 class="page-title editorial-heading">Orders</h1>
           <p class="page-sub">Track dispatches, booked load sheets &amp; returns</p>
         </div>
         <div class="btn-group">
@@ -635,7 +659,7 @@
     <section id="view-upload" class="view-section">
       <div class="page-head">
         <div>
-          <h1 class="page-title">Upload Sheet</h1>
+          <h1 class="page-title editorial-heading">Import Sheet</h1>
           <p class="page-sub">Import Trax &amp; Leopards CSV or Excel load &amp; receiving sheets</p>
         </div>
         <div class="btn-group">
@@ -749,28 +773,35 @@
     <section id="view-returns" class="view-section">
       <div class="page-head scanner-page-head">
         <div>
-          <h1 class="page-title">Scanner</h1>
-          <p class="page-sub" id="scanner-page-sub">Scan returns or move Pending load-sheet parcels to Processing</p>
+          <h1 class="page-title editorial-heading">Warehouse Scanner</h1>
+          <p class="page-sub" id="scanner-page-sub">Scan Pending parcels out for dispatch, or scan returned parcels in</p>
         </div>
         <div class="scanner-head-actions">
           <div class="scanner-head-row">
-            <div class="mode-tabs" id="scanner-mode-tabs" role="tablist">
-              <button type="button" class="mode-tab active" data-scanner-mode="dispatch">Dispatch Scan</button>
-              <button type="button" class="mode-tab" data-scanner-mode="return">Return Scan</button>
+            <div class="mode-tabs scanner-big-mode-tabs" id="scanner-mode-tabs" role="tablist">
+              <button type="button" class="mode-tab active" data-scanner-mode="dispatch">Dispatch Out</button>
+              <button type="button" class="mode-tab" data-scanner-mode="return">Return In</button>
             </div>
             <button type="button" id="btn-toggle-sound" class="btn btn-sm scanner-sound-btn">Sound: ON</button>
           </div>
           <div class="scanner-head-row scanner-csv-row">
             <button type="button" class="btn btn-sm scanner-csv-btn" data-export-returns-today="Leopards">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warm-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-              <span>Leopards CSV</span>
+              <span>Leopards Returns CSV</span>
             </button>
             <button type="button" class="btn btn-sm scanner-csv-btn" data-export-returns-today="Trax">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-              <span>Trax CSV</span>
+              <span>Trax Returns CSV</span>
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- Unmistakable Active Mode Indicator Strip (Prevents Wrong-Mode Scans!) -->
+      <div id="scanner-mode-banner" class="scanner-mode-banner mode-dispatch">
+        <div class="smb-left">
+          <span class="smb-badge" id="scanner-mode-pill">DISPATCH OUT</span>
+          <span class="smb-desc" id="scanner-mode-desc">Scanning Pending parcels out to courier</span>
+        </div>
+        <span class="mono smb-queue" id="scanner-mode-queue">0 pending</span>
       </div>
 
       <div id="scan-feedback-card" class="scan-feedback-card">
@@ -911,8 +942,8 @@
     <section id="view-alerts" class="view-section">
       <div class="page-head">
         <div>
-          <h1 class="page-title">Alerts</h1>
-          <p class="page-sub">5-day warnings and 10-day overdue</p>
+          <h1 class="page-title editorial-heading">Stuck &amp; Overdue Orders</h1>
+          <p class="page-sub">Orders in transit for 5+ or 10+ days that need customer or courier follow-up</p>
         </div>
         <div class="btn-group">
           <button type="button" class="btn btn-danger" data-export-complaint="Leopards">Leopards CSV</button>
@@ -939,95 +970,62 @@
     <section id="view-reports" class="view-section">
       <div class="page-head">
         <div>
-          <h1 class="page-title">Reports</h1>
-          <p class="page-sub">Courier exports, backups, and custom couriers</p>
+          <h1 class="page-title editorial-heading">Payouts &amp; Reports</h1>
+          <p class="page-sub">Exact COD cash balance, courier bank transfers, scanned sheets &amp; backups</p>
         </div>
         <div class="btn-group">
-          <button type="button" id="btn-print-dispatch-slip" class="btn btn-sm">Print Dispatch Slip</button>
-          <button type="button" id="btn-print-return-slip-rep" class="btn btn-sm">Print Return Slip</button>
-          <button type="button" class="btn btn-danger btn-sm" data-report-courier="All" data-report-type="claims">Export Courier Claims CSV</button>
-          <button type="button" class="btn btn-primary btn-sm" data-nav-jump="upload">Upload Sheet</button>
+          <button type="button" id="btn-print-dispatch-slip" class="btn btn-sm">Dispatch Slip</button>
+          <button type="button" id="btn-print-return-slip-rep" class="btn btn-sm">Return Slip</button>
+          <button type="button" class="btn btn-danger btn-sm" data-report-courier="All" data-report-type="claims">Claims CSV</button>
         </div>
       </div>
 
-      <!-- Our End Scanned Parcels &mdash; Separate Trax & Leopards Sheets (Excludes Courier-Only Updates) -->
-      <div class="panel" style="margin-bottom:16px;">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Our End Scanned Sheets (Trax &amp; Leopards)</h2>
-            <p class="panel-sub" style="margin:2px 0 0;">Sirf wo parcels jo aapne khud Scanner se scan kiye hain (courier-only scans excluded)</p>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <input type="date" id="rep-scan-date-from" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="From Scan Date" />
-            <span style="font-size:11.5px; color:var(--text-muted);">to</span>
-            <input type="date" id="rep-scan-date-to" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="To Scan Date" />
-            <button type="button" id="btn-rep-scan-today" class="btn btn-sm" style="height:32px;">Today</button>
-            <button type="button" id="btn-rep-scan-all" class="btn btn-sm" style="height:32px;">All</button>
-            <span class="chip chip-blue">Trax: <strong id="our-scan-trax-cnt">0</strong></span>
-            <span class="chip chip-yellow">Leopards: <strong id="our-scan-lcs-cnt">0</strong></span>
-          </div>
-        </div>
-        <div class="panel-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
-          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">All Scanned by Us (Dispatch + Return)</div>
-            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-primary" data-report-courier="Trax" data-report-type="our_all_scanned">Trax Scanned CSV</button>
-              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_all_scanned">Leopards Scanned CSV</button>
-            </div>
-          </div>
-          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Dispatch Scanned Only (Our End)</div>
-            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_dispatch_scanned">Trax Dispatch CSV</button>
-              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_dispatch_scanned">Leopards Dispatch CSV</button>
-            </div>
-          </div>
-          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Return Scanned Only (Our End)</div>
-            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_return_scanned">Trax Return CSV</button>
-              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_return_scanned">Leopards Return CSV</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- COD Settlement, Courier Owes You & Tax / Deductions Tracker -->
+      <!-- PRIMARY: COD Money, Courier Balance & Bank Payouts -->
       <div class="panel stl-panel" id="settlement-tracker-panel" style="margin-bottom:18px;">
         <div class="panel-head stl-panel-head">
           <div>
-            <h2 class="panel-title">COD Settlements &amp; Payouts</h2>
-            <p class="panel-sub" style="margin:2px 0 0;">Live courier balances, bank payouts, tax deductions &amp; parcel-by-parcel payment tracking</p>
+            <h2 class="panel-title">COD Money &amp; Bank Payouts</h2>
+            <p class="panel-sub" style="margin:2px 0 0;">Delivered COD, unpaid cash with courier, bank transfers &amp; shipping/tax cuts</p>
           </div>
           <div class="btn-group stl-head-actions">
-            <button type="button" id="btn-fetch-cheques-api" class="btn btn-sm btn-primary">Fetch Cheques (API)</button>
+            <button type="button" id="btn-fetch-cheques-api" class="btn btn-sm btn-primary">Sync Payouts (API)</button>
             <label for="inp-import-cheque-csv" class="btn btn-sm" style="cursor:pointer; display:inline-flex; align-items:center;">Import Cheque CSV</label>
             <input type="file" id="inp-import-cheque-csv" accept=".csv,.txt" class="sr-only" />
             <button type="button" id="btn-export-settlements-csv" class="btn btn-sm">Export CSV</button>
-            <button type="button" id="btn-clear-settlements" class="btn btn-sm btn-danger">Clear All</button>
+            <button type="button" id="btn-clear-settlements" class="btn btn-sm btn-danger">Reset</button>
           </div>
         </div>
         <div class="panel-body">
-          <!-- Symmetrical 4 Financial KPI Cards (4-col desktop, 2x2 tablet/mobile) -->
+          <!-- 1-Tap Courier Scope Filter + Live Mathematical Balance Check -->
+          <div class="stl-scope-row">
+            <div class="mode-tabs" id="stl-courier-scope-tabs" role="tablist">
+              <button type="button" class="mode-tab active" data-stl-scope="All">All Couriers</button>
+              <button type="button" class="mode-tab" data-stl-scope="Trax">Trax Only</button>
+              <button type="button" class="mode-tab" data-stl-scope="Leopards">Leopards Only</button>
+            </div>
+            <div class="mono stl-equation-pill" id="stl-recon-equation">Delivered = Settled + Pending</div>
+          </div>
+
+          <!-- Symmetrical 4 Financial KPI Cards (4-col desktop, 2x2 mobile) -->
           <div class="stl-kpi-grid">
             <div class="stl-kpi-card stl-kpi-neutral">
-              <div class="stl-kpi-label">Original Delivered COD</div>
+              <div class="stl-kpi-label">Delivered COD</div>
               <div class="mono stl-kpi-value" id="stl-gross-delivered">Rs. 0</div>
               <div class="stl-kpi-sub" id="stl-gross-sub">0 delivered parcels</div>
             </div>
             <div class="stl-kpi-card stl-kpi-amber">
-              <div class="stl-kpi-label">Courier Owes You (Unpaid)</div>
+              <div class="stl-kpi-label">Pending with Courier</div>
               <div class="mono stl-kpi-value" id="stl-courier-owes">Rs. 0</div>
               <div class="stl-kpi-sub" id="stl-owes-breakdown">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
             </div>
             <div class="stl-kpi-card stl-kpi-green">
-              <div class="stl-kpi-label">Net Received (Bank)</div>
+              <div class="stl-kpi-label">Received in Bank</div>
               <div class="mono stl-kpi-value" id="stl-net-received">Rs. 0</div>
               <div class="stl-kpi-sub" id="stl-settled-gross-sub">Settled Gross: Rs. 0</div>
               <div class="stl-kpi-sub" id="stl-net-courier-sub" style="opacity:0.85;">Trax: Rs. 0 &bull; Leopards: Rs. 0</div>
             </div>
             <div class="stl-kpi-card stl-kpi-red">
-              <div class="stl-kpi-label">Total Tax &amp; Deductions</div>
+              <div class="stl-kpi-label">Shipping &amp; Tax Cut</div>
               <div class="mono stl-kpi-value" id="stl-total-deductions">Rs. 0</div>
               <div class="stl-kpi-sub" id="stl-deduction-breakdown">0% cut &bull; Tax: Rs. 0</div>
             </div>
@@ -1036,27 +1034,27 @@
           <!-- Parcel-Level Cheque Status Strip -->
           <div class="stl-cheque-strip">
             <div class="stl-cheque-strip-text">
-              <strong>Parcel Cheque Tracking:</strong>
+              <strong>Parcel Payment Check:</strong>
               <span id="stl-cheque-parcel-summary">Paid: 0 &bull; Unpaid: 0</span>
             </div>
             <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
-              <button type="button" id="btn-view-cheque-paid" class="btn btn-sm">View Paid</button>
-              <button type="button" id="btn-view-cheque-unpaid" class="btn btn-sm">View Unpaid</button>
+              <button type="button" id="btn-view-cheque-paid" class="btn btn-sm">Paid Orders</button>
+              <button type="button" id="btn-view-cheque-unpaid" class="btn btn-sm">Unpaid Orders</button>
               <button type="button" id="btn-export-unpaid-csv" class="btn btn-sm">Export Unpaid CSV</button>
             </div>
           </div>
 
-          <!-- Individual Parcel Payouts Ledger (Primary View — Above the Fold!) -->
+          <!-- Individual Parcel Payouts Ledger (Desktop Table + Native Mobile Cards) -->
           <div class="stl-payouts-section">
             <div class="stl-payouts-toolbar">
               <div class="stl-payouts-heading">
-                <strong>Individual Parcel Payouts</strong>
+                <strong>Parcel-by-Parcel Payment List</strong>
                 <span id="pp-count-badge" class="mono stl-count-pill">0 parcels</span>
               </div>
               <div class="stl-payouts-filters">
                 <select id="pp-filter-status" class="form-select">
-                  <option value="paid">Paid (Pay Lag Gayi)</option>
-                  <option value="unpaid">Unpaid (Pay Rehti Hai)</option>
+                  <option value="unpaid">Unpaid (Courier Owes)</option>
+                  <option value="paid" selected>Paid (Cheque Issued)</option>
                   <option value="all">All Delivered</option>
                 </select>
                 <select id="pp-filter-courier" class="form-select">
@@ -1064,10 +1062,10 @@
                   <option value="Trax">Trax</option>
                   <option value="Leopards">Leopards</option>
                 </select>
-                <input type="text" id="pp-filter-search" class="form-input" placeholder="Search CN, Order, Chq..." />
+                <input type="text" id="pp-filter-search" class="form-input" placeholder="Search CN, Order, Cheque..." />
               </div>
             </div>
-            <div class="table-wrap stl-table-wrap">
+            <div class="table-wrap stl-table-wrap desktop-only">
               <table class="ledger-table stl-payouts-table">
                 <thead>
                   <tr>
@@ -1084,11 +1082,12 @@
                 <tbody id="parcel-payouts-tbody"></tbody>
               </table>
             </div>
+            <div id="parcel-payouts-mobile" class="mobile-ledger stl-mobile-payouts"></div>
           </div>
 
           <!-- Collapsible Manual Settlement Entry Form -->
           <details class="stl-collapsible">
-            <summary class="stl-collapsible-summary">+ Record Manual Bank Settlement / Payout</summary>
+            <summary class="stl-collapsible-summary">+ Record Manual Bank Transfer / Payout</summary>
             <form id="settlement-entry-form" autocomplete="off" style="margin-top:12px;">
               <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <span style="font-size:12px; color:var(--text-muted);">Log a manual Trax or Leopards bank transfer with exact shipping &amp; tax cuts</span>
@@ -1103,12 +1102,12 @@
                   </select>
                 </div>
                 <div class="form-field">
-                  <label class="form-label" for="stl-date">Settlement Date</label>
+                  <label class="form-label" for="stl-date">Date</label>
                   <input type="date" id="stl-date" class="form-input" style="height:36px;" required />
                 </div>
                 <div class="form-field">
-                  <label class="form-label" for="stl-ref">Invoice / Bank Ref #</label>
-                  <input type="text" id="stl-ref" class="form-input mono" style="height:36px;" placeholder="e.g. INV-1130" />
+                  <label class="form-label" for="stl-ref">Cheque / Bank Ref #</label>
+                  <input type="text" id="stl-ref" class="form-input mono" style="height:36px;" placeholder="e.g. IBFS3545853" />
                 </div>
                 <div class="form-field">
                   <label class="form-label" for="stl-gross">Original COD (Rs.)</label>
@@ -1119,7 +1118,7 @@
                   <input type="number" id="stl-shipping" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
                 </div>
                 <div class="form-field">
-                  <label class="form-label" for="stl-tax">Tax Deducted (Rs.)</label>
+                  <label class="form-label" for="stl-tax">Tax Cut (Rs.)</label>
                   <input type="number" id="stl-tax" class="form-input mono" style="height:36px;" min="0" placeholder="WHT / GST" />
                 </div>
                 <div class="form-field">
@@ -1127,20 +1126,20 @@
                   <input type="number" id="stl-rto-fee" class="form-input mono" style="height:36px;" min="0" placeholder="0" />
                 </div>
                 <div class="form-field">
-                  <label class="form-label" for="stl-net">Net Received (Rs.)</label>
+                  <label class="form-label" for="stl-net">Net in Bank (Rs.)</label>
                   <input type="number" id="stl-net" class="form-input mono" style="height:36px;" min="0" placeholder="Auto or actual" />
                 </div>
               </div>
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:12px;">
                 <span id="stl-live-calc-preview" style="font-size:12px; font-weight:600; color:var(--text-secondary);">Enter Original COD &amp; deductions or Net Received to see exact % cut</span>
-                <button type="submit" class="btn btn-sm btn-primary" style="height:36px; padding:0 18px;">Save Settlement</button>
+                <button type="submit" class="btn btn-sm btn-primary" style="height:36px; padding:0 18px;">Save Payout</button>
               </div>
             </form>
           </details>
 
           <!-- Collapsible Cheque / Settlement Summary Log -->
           <details class="stl-collapsible">
-            <summary class="stl-collapsible-summary">Cheque / Settlement Batch Summary Log</summary>
+            <summary class="stl-collapsible-summary">Cheque &amp; Bank Payout Batches Log</summary>
             <div class="table-wrap stl-table-wrap" style="margin-top:10px;">
               <table class="ledger-table">
                 <thead>
@@ -1161,6 +1160,48 @@
               </table>
             </div>
           </details>
+        </div>
+      </div>
+
+      <!-- Warehouse Physical Scan Exports (Trax & Leopards) -->
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Our Warehouse Scanned Sheets</h2>
+            <p class="panel-sub" style="margin:2px 0 0;">Export parcels physically scanned by your team (Dispatch Out &amp; Return In)</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <input type="date" id="rep-scan-date-from" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="From Scan Date" />
+            <span style="font-size:11.5px; color:var(--text-muted);">to</span>
+            <input type="date" id="rep-scan-date-to" class="form-input" style="height:32px; width:132px; font-size:12px; padding:0 8px;" title="To Scan Date" />
+            <button type="button" id="btn-rep-scan-today" class="btn btn-sm" style="height:32px;">Today</button>
+            <button type="button" id="btn-rep-scan-all" class="btn btn-sm" style="height:32px;">All</button>
+            <span class="chip chip-blue">Trax: <strong id="our-scan-trax-cnt">0</strong></span>
+            <span class="chip chip-yellow">Leopards: <strong id="our-scan-lcs-cnt">0</strong></span>
+          </div>
+        </div>
+        <div class="panel-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px;">
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">All Scanned by Us</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" data-report-courier="Trax" data-report-type="our_all_scanned">Trax CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_all_scanned">Leopards CSV</button>
+            </div>
+          </div>
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Dispatch Out Only</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_dispatch_scanned">Trax Dispatch CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_dispatch_scanned">Leopards Dispatch CSV</button>
+            </div>
+          </div>
+          <div style="padding:12px 14px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-subtle);">
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Return In Only</div>
+            <div class="btn-group" style="gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-report-courier="Trax" data-report-type="our_return_scanned">Trax Return CSV</button>
+              <button type="button" class="btn btn-sm" data-report-courier="Leopards" data-report-type="our_return_scanned">Leopards Return CSV</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1255,7 +1296,7 @@
     <section id="view-settings" class="view-section">
       <div class="page-head">
         <div>
-          <h1 class="page-title">Settings</h1>
+          <h1 class="page-title editorial-heading">Settings</h1>
           <p class="page-sub">Cloud sync, courier APIs, and PIN lock</p>
         </div>
       </div>
@@ -1495,7 +1536,7 @@
 
   <!-- Mobile Floating Bottom Navigation Dock (Dashboard, Orders, Upload, Scanner, Alerts) -->
   <nav class="bottom-nav" aria-label="Mobile Navigation">
-    <button type="button" class="bottom-nav-btn active" data-nav="dashboard" aria-label="Dashboard">
+    <button type="button" class="bottom-nav-btn active" data-nav="dashboard" aria-label="Home">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       <span>Home</span>
     </button>
@@ -1503,22 +1544,22 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
       <span>Orders</span>
     </button>
-    <button type="button" class="bottom-nav-btn" data-nav="upload" aria-label="Upload Sheet">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-      <span>Upload</span>
-    </button>
     <button type="button" class="bottom-nav-btn" data-nav="returns" aria-label="Scanner">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
       <span>Scan</span>
     </button>
-    <button type="button" class="bottom-nav-btn" data-nav="reports" aria-label="Reports">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-      <span>Reports</span>
+    <button type="button" class="bottom-nav-btn" data-nav="reports" aria-label="Payouts">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+      <span>Payouts</span>
     </button>
-    <button type="button" class="bottom-nav-btn" data-nav="alerts" aria-label="Alerts">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <span>Alerts</span>
+    <button type="button" class="bottom-nav-btn" data-nav="alerts" aria-label="Stuck Orders">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>Stuck</span>
       <span id="bottom-badge-alerts" class="bell-count hidden" style="top:3px; right:calc(50% - 17px);">0</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="upload" aria-label="Import">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>Import</span>
     </button>
   </nav>
 
@@ -1682,15 +1723,15 @@
     </div>
   </div>
 
-  <script src="js/security.js?v=71"></script>
-  <script src="js/couriers.js?v=71"></script>
-  <script src="js/aging.js?v=71"></script>
-  <script src="js/audio.js?v=71"></script>
-  <script src="js/storage.js?v=71"></script>
-  <script src="js/cloud-sync.js?v=71"></script>
-  <script src="js/tracking-api.js?v=71"></script>
-  <script src="js/csv.js?v=71"></script>
-  <script src="js/scanner.js?v=71"></script>
-  <script src="js/app.js?v=71"></script>
+  <script src="js/security.js?v=80"></script>
+  <script src="js/couriers.js?v=80"></script>
+  <script src="js/aging.js?v=80"></script>
+  <script src="js/audio.js?v=80"></script>
+  <script src="js/storage.js?v=80"></script>
+  <script src="js/cloud-sync.js?v=80"></script>
+  <script src="js/tracking-api.js?v=80"></script>
+  <script src="js/csv.js?v=80"></script>
+  <script src="js/scanner.js?v=80"></script>
+  <script src="js/app.js?v=80"></script>
 </body>
 </html>

@@ -5,65 +5,67 @@
    ========================================================================== */
 
 :root {
-  /* Warm Luxury Palette */
-  --bg-page: #ffffff;
-  --bg-sidebar: #fcfbf8;
-  --bg-warm-strip: #f6f3ee;
-  --bg-subtle: #faf8f5;
-  --bg-hover: #f8f5f0;
+  /* REEDOPS Claude — Warm Editorial Paper & Stone Palette */
+  --bg-page: #f9f7f3;
+  --bg-sidebar: #f3efe8;
+  --bg-warm-strip: #efeae0;
+  --bg-subtle: #f6f3ed;
+  --bg-hover: #f4efe6;
 
   /* Warm Stone Hairlines */
-  --border-subtle: #ebe6de;
-  --border-strong: #d9d2c7;
-  --row-divider: #f3efe8;
+  --border-subtle: #e6e0d5;
+  --border-strong: #d5cdbf;
+  --row-divider: #f0ebe2;
 
-  /* Warm Ink Hierarchy */
-  --text-primary: #1c1917;
-  --text-secondary: #57534e;
-  --text-muted: #8c857d;
+  /* Warm Espresso Ink Hierarchy */
+  --text-primary: #191715;
+  --text-secondary: #5c564e;
+  --text-muted: #8a8277;
 
-  /* Signature Brand & Warm Accents */
-  --espresso-dark: #1f1c18;
-  --espresso-hover: #2d2924;
-  --virsa-navy: #01273e;
-  --warm-accent: #c2622d;
-  --warm-accent-hover: #a85020;
-  --warm-accent-soft: #fdf2eb;
+  /* Signature Claude Terracotta & Espresso Accents */
+  --espresso-dark: #1e1b18;
+  --espresso-hover: #2c2823;
+  --virsa-navy: #1e1b18;
+  --warm-accent: #c96442;
+  --warm-accent-hover: #b05232;
+  --warm-accent-soft: #fbf1ec;
 
-  /* Soft Warm Pastel Status Chips (Keitoto Style) */
-  --green-text: #15803d;
-  --green-bg: #dcfce7;
+  /* Refined Semantic Status Tones */
+  --green-text: #166534;
+  --green-bg: #ecfdf3;
   --green-border: #bbf7d0;
 
-  --amber-text: #b45309;
-  --amber-bg: #fef3c7;
-  --amber-border: #fde68a;
+  --amber-text: #9a3412;
+  --amber-bg: #fff7ed;
+  --amber-border: #fed7aa;
 
-  --red-text: #b91c1c;
-  --red-bg: #fee2e2;
-  --red-border: #fecaca;
-  --red-solid: #dc2626;
+  --red-text: #b42318;
+  --red-bg: #fef3f2;
+  --red-border: #fecdca;
+  --red-solid: #d92d20;
 
-  --blue-text: #4338ca;
-  --blue-bg: #e8eafe;
-  --blue-border: #c7d2fe;
+  --blue-text: #1e40af;
+  --blue-bg: #eff6ff;
+  --blue-border: #bfdbfe;
 
-  --purple-text: #7e22ce;
-  --purple-bg: #f3e8ff;
+  --purple-text: #6b21a8;
+  --purple-bg: #faf5ff;
   --purple-border: #e9d5ff;
 
   --yellow-text: #854d0e;
-  --yellow-bg: #fef9c3;
-  --yellow-border: #fde047;
+  --yellow-bg: #fefce8;
+  --yellow-border: #fef08a;
 
-  /* Layout & Unified Luxury Typography */
-  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Appealing Warm Typography System */
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --sidebar-w: 248px;
   --topbar-h: 60px;
-  --bottomnav-h: 64px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --bottomnav-h: 66px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
 }
 
 *, *::before, *::after {
@@ -3673,5 +3675,316 @@ a:focus,
 
   .stl-form-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   REEDOPS CLAUDE v80 — WARM EDITORIAL DESIGN SYSTEM & MOBILE PERFECTION
+   ========================================================================== */
+
+/* Editorial Serif Headings + Tabular Monospace Figures */
+.editorial-heading,
+.dash-greeting,
+.page-title {
+  font-family: var(--font-serif);
+  font-weight: 500 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--text-primary);
+}
+
+.dash-greeting {
+  font-size: 27px !important;
+  line-height: 1.2;
+}
+
+.page-title {
+  font-size: 25px !important;
+  line-height: 1.2;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* Warm Paper Topbar & Card Surfaces */
+.topbar {
+  background: rgba(249, 247, 243, 0.92) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.wordmark-dot {
+  background: var(--warm-accent) !important;
+}
+
+.dash-kpi-card,
+.kpi-card,
+.dash-card,
+.panel,
+.mobile-row,
+.dash-quick-tile {
+  background: #ffffff !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 2px rgba(25, 23, 21, 0.03), 0 6px 20px rgba(25, 23, 21, 0.028) !important;
+}
+
+.dash-kpi-card {
+  border-radius: 16px !important;
+  padding: 16px 18px !important;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-kpi-card:hover,
+.dash-quick-tile:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong) !important;
+}
+
+/* Big Clear Numbers & Zero Truncated Card Labels */
+.dash-kpi-num {
+  font-family: var(--font-sans) !important;
+  font-weight: 700 !important;
+  font-size: 32px !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+.dash-kpi-card .kpi-label {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  line-height: 1.25;
+}
+
+/* Primary Terracotta CTA Button */
+.btn-primary {
+  background: var(--warm-accent) !important;
+  border-color: var(--warm-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(201, 100, 66, 0.22);
+}
+
+.btn-primary:hover {
+  background: var(--warm-accent-hover) !important;
+  border-color: var(--warm-accent-hover) !important;
+}
+
+/* Today's Live Warehouse Activity Strip (Home) */
+.today-pulse-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pulse-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 3px rgba(25, 23, 21, 0.03);
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.pulse-pill:hover {
+  border-color: var(--warm-accent);
+  transform: translateY(-1px);
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pulse-dot.amber { background: #d97706; }
+.pulse-dot.blue { background: #2563eb; }
+.pulse-dot.purple { background: #7c3aed; }
+.pulse-dot.green { background: #16a34a; }
+
+.pulse-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pulse-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+/* Unmistakable Scanner Active Mode Banner */
+.scanner-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  border: 1px solid transparent;
+  transition: all 0.18s ease;
+}
+
+.scanner-mode-banner.mode-dispatch {
+  background: #eff7f1;
+  border-color: #bfe3c8;
+  color: #14532d;
+}
+
+.scanner-mode-banner.mode-return {
+  background: #fbf1ec;
+  border-color: #f1c8b5;
+  color: #7c2d12;
+}
+
+.smb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.smb-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #14532d;
+  color: #ffffff;
+}
+
+.scanner-mode-banner.mode-return .smb-badge {
+  background: var(--warm-accent);
+  color: #ffffff;
+}
+
+.smb-desc {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.smb-queue {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  flex-shrink: 0;
+}
+
+/* Payouts Scope Bar & Mathematical Balance Equation */
+.stl-scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stl-equation-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+/* Payouts Mobile Cards (Hidden on Desktop, Shown on Mobile!) */
+.stl-mobile-payouts {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .desktop-only {
+    display: none !important;
+  }
+
+  .stl-mobile-payouts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .today-pulse-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pulse-pill {
+    padding: 10px 11px;
+  }
+
+  .pulse-lbl {
+    font-size: 11.5px;
+  }
+
+  .dash-greeting {
+    font-size: 22px !important;
+  }
+
+  .page-title {
+    font-size: 21px !important;
+  }
+
+  .dash-kpi-card .dash-kpi-num {
+    font-size: 26px !important;
+  }
+
+  .stl-scope-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #stl-courier-scope-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  #stl-courier-scope-tabs .mode-tab {
+    justify-content: center;
+    text-align: center;
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+
+  .stl-equation-pill {
+    text-align: center;
+    font-size: 11px;
+  }
+
+  .scanner-mode-banner {
+    padding: 10px 12px;
+  }
+
+  .smb-desc {
+    font-size: 12px;
   }
 }

@@ -202,6 +202,7 @@
     const today = getTodayISO();
     const summary = {
       totalDispatched: parcels.length,
+      activeOrders: 0,
       booked: 0,
       rto: 0,
       cancelled: 0,
@@ -210,12 +211,20 @@
       warning5: 0,
       critical10: 0,
       returnedVerified: 0,
+      bookedToday: 0,
+      dispatchedTodayByUs: 0,
       returnedToday: 0,
+      deliveredToday: 0,
       leopardsCount: 0,
       traxCount: 0,
       otherCount: 0,
       totalCodAmount: 0,
+      bookedCodAmount: 0,
+      inTransitCodAmount: 0,
+      overdueCodAmount: 0,
+      rtoCodAmount: 0,
       deliveredCodAmount: 0,
+      returnedCodAmount: 0,
       hittingDay5Today: [],
       hittingDay10Today: [],
       allWarning5: [],
@@ -229,12 +238,20 @@
       const ev = evaluateParcel(p);
       const cod = Number(p.codAmount) || 0;
       const cLow = String(p.courier || '').toLowerCase();
-      if (cLow.includes('leopard')) summary.leopardsCount += 1;
-      else if (cLow.includes('trax')) summary.traxCount += 1;
-      else summary.otherCount += 1;
 
       if (ev.tier !== 'cancelled') {
+        summary.activeOrders += 1;
         summary.totalCodAmount += cod;
+        if (cLow.includes('leopard')) summary.leopardsCount += 1;
+        else if (cLow.includes('trax')) summary.traxCount += 1;
+        else summary.otherCount += 1;
+
+        const bookKey = String(p.bookingDate || p.dispatchDate || '').slice(0, 10);
+        if (bookKey === today) summary.bookedToday += 1;
+        if (p.dispatchScanned && isSameLocalDay(p.dispatchedAt, today)) {
+          summary.dispatchedTodayByUs += 1;
+        }
+
         const dKey = String(p.dispatchDate || today).slice(0, 10);
         if (/^\d{4}-\d{2}-\d{2}$/.test(dKey)) {
           byDate[dKey] = (byDate[dKey] || 0) + 1;
@@ -244,25 +261,34 @@
       if (ev.tier === 'delivered') {
         summary.delivered += 1;
         summary.deliveredCodAmount += cod;
+        if (isSameLocalDay(p.deliveredAt, today)) summary.deliveredToday += 1;
       } else if (ev.tier === 'returned') {
         summary.returnedVerified += 1;
+        summary.returnedCodAmount += cod;
         if (isSameLocalDay(p.returnedAt, today)) {
           summary.returnedToday += 1;
         }
       } else if (ev.tier === 'booked') {
         summary.booked += 1;
+        summary.bookedCodAmount += cod;
       } else if (ev.tier === 'rto') {
         summary.rto += 1;
+        summary.rtoCodAmount += cod;
       } else if (ev.tier === 'cancelled') {
         summary.cancelled += 1;
       } else if (ev.tier === 'normal') {
         summary.inTransitNormal += 1;
+        summary.inTransitCodAmount += cod;
       } else if (ev.tier === 'warning5') {
         summary.warning5 += 1;
+        summary.inTransitCodAmount += cod;
+        summary.overdueCodAmount += cod;
         summary.allWarning5.push({ parcel: p, eval: ev });
         if (ev.hitsDay5Today) summary.hittingDay5Today.push({ parcel: p, eval: ev });
       } else if (ev.tier === 'critical10') {
         summary.critical10 += 1;
+        summary.inTransitCodAmount += cod;
+        summary.overdueCodAmount += cod;
         summary.allCritical10.push({ parcel: p, eval: ev });
         if (ev.hitsDay10Today) summary.hittingDay10Today.push({ parcel: p, eval: ev });
       }
