@@ -1903,13 +1903,88 @@
       renderReturnSession();
       renderAll();
     } else if (res.outcome === 'unknown') {
-      App.Audio.playUnknownChime();
-      flashScreen('flash-yellow');
+      const cn = res.trackingNumber;
+      const detectedCourier = res.detectedCourier || 'Leopards';
       fbCard.className = 'scan-feedback-card unknown';
-      $('scan-fb-title').textContent = `NOT IN LOAD SHEET — ${res.trackingNumber}`;
-      $('scan-fb-sub').textContent = 'Upload Load Sheet first or wait for Auto API Order Sync.';
+      $('scan-fb-title').textContent = `FETCHING FROM API — ${cn}`;
+      $('scan-fb-sub').textContent = `Not in local load sheet — checking ${detectedCourier} API to auto-add & dispatch...`;
       setScanFeedbackActions([]);
-      toast(`Not in Load Sheet: ${res.trackingNumber}`, 'warning');
+
+      const addAndDispatchManually = () => {
+        const resAdd = App.Storage.bulkAddParcels(
+          [
+            {
+              trackingNumber: cn,
+              courier: detectedCourier,
+              dispatchDate: App.Aging.getTodayISO(),
+              status: 'Booked / Pickup',
+              courierStatus: 'Booked'
+            }
+          ],
+          { sheetMode: 'load_sheet', updateExisting: true, skipCancelled: false }
+        );
+        if (resAdd && (resAdd.added.length || resAdd.updated.length)) {
+          handleDispatchScan(cn);
+        }
+      };
+
+      if (App.TrackingAPI && App.TrackingAPI.hasLiveCredentials(detectedCourier)) {
+        App.TrackingAPI.trackParcel(cn, detectedCourier)
+          .then((apiRes) => {
+            if (apiRes && apiRes.ok && apiRes.data) {
+              const d = apiRes.data;
+              const codNum = parseFloat(String(d.codAmount || '0').replace(/[^\d.]/g, '')) || 0;
+              App.Storage.bulkAddParcels(
+                [
+                  {
+                    trackingNumber: cn,
+                    orderId: d.orderId || '',
+                    courier: d.courier || detectedCourier,
+                    customerName: d.consignee || '',
+                    customerPhone: d.consigneePhone || '',
+                    destinationCity: d.destination || '',
+                    address: d.consigneeAddress || '',
+                    itemDescription: d.itemSummary || '',
+                    codAmount: Math.round(codNum),
+                    dispatchDate: App.Aging.getTodayISO(),
+                    status: 'Booked / Pickup',
+                    courierStatus: d.liveStatus || 'Dispatched'
+                  }
+                ],
+                { sheetMode: 'load_sheet', updateExisting: true, skipCancelled: false }
+              );
+              handleDispatchScan(cn);
+              toast(`Auto-fetched ${cn} from ${d.courier || detectedCourier} API & Dispatched!`, 'success');
+            } else {
+              App.Audio.playUnknownChime();
+              flashScreen('flash-yellow');
+              $('scan-fb-title').textContent = `NOT IN LOAD SHEET — ${cn}`;
+              $('scan-fb-sub').textContent = `${detectedCourier} API did not return this CN yet. Add & Dispatch manually?`;
+              setScanFeedbackActions([
+                { label: 'Add & Dispatch Now', cls: 'btn btn-sm btn-primary', onClick: addAndDispatchManually }
+              ]);
+              toast(`Not in Load Sheet: ${cn}`, 'warning');
+            }
+          })
+          .catch(() => {
+            App.Audio.playUnknownChime();
+            flashScreen('flash-yellow');
+            $('scan-fb-title').textContent = `NOT IN LOAD SHEET — ${cn}`;
+            $('scan-fb-sub').textContent = 'Could not reach Courier API. Tap below to Add & Dispatch now.';
+            setScanFeedbackActions([
+              { label: 'Add & Dispatch Now', cls: 'btn btn-sm btn-primary', onClick: addAndDispatchManually }
+            ]);
+          });
+      } else {
+        App.Audio.playUnknownChime();
+        flashScreen('flash-yellow');
+        $('scan-fb-title').textContent = `NOT IN LOAD SHEET — ${cn}`;
+        $('scan-fb-sub').textContent = 'Tap below to add this parcel & dispatch immediately.';
+        setScanFeedbackActions([
+          { label: 'Add & Dispatch Now', cls: 'btn btn-sm btn-primary', onClick: addAndDispatchManually }
+        ]);
+        toast(`Not in Load Sheet: ${cn}`, 'warning');
+      }
     }
   }
 
