@@ -594,12 +594,22 @@
       const effectiveWipedAt = Math.max(getWipedAt(), remoteWipedAt);
       if (effectiveWipedAt > getWipedAt()) setWipedAt(effectiveWipedAt);
 
+      // Protect re-synced / restored parcels from being re-deleted by older deletedIds entries
+      const restoredCNs = new Set();
+      [...(localState.parcels || []), ...((remoteState && remoteState.parcels) || [])].forEach((p) => {
+        if (p && p.restoredAt && p.trackingNumber) {
+          restoredCNs.add(App.Couriers.normalizeTracking(p.trackingNumber));
+          if (p.id) restoredCNs.add(p.id);
+        }
+      });
       const mergedDeleted =
         reason === 'host_wipe'
           ? []
           : Array.from(
               new Set([...(localState.deletedIds || []), ...((remoteState && remoteState.deletedIds) || [])])
-            ).slice(-400);
+            )
+              .filter((id) => !restoredCNs.has(id) && !restoredCNs.has(App.Couriers.normalizeTracking(id)))
+              .slice(-400);
       const delSet = new Set(mergedDeleted);
 
       let mergedParcels;

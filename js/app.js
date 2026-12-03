@@ -1618,6 +1618,85 @@
       : `READY • ${modeLbl} OPTICAL`;
   }
 
+  function setScanFeedbackActions(buttons) {
+    const box = $('scan-fb-actions');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!Array.isArray(buttons) || buttons.length === 0) {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'flex';
+    buttons.forEach((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = b.cls || 'btn btn-sm';
+      btn.textContent = b.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (b.onClick) b.onClick();
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function switchScannerModeUI(targetMode) {
+    ui.scannerMode = targetMode;
+    document.querySelectorAll('#scanner-mode-tabs .mode-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-scanner-mode') === targetMode);
+    });
+    const sub = $('scanner-page-sub');
+    if (sub) {
+      sub.textContent =
+        targetMode === 'dispatch'
+          ? 'DISPATCH MODE — Scan Pending load-sheet parcels to move into Processing'
+          : 'RETURN MODE — Scan physical returned parcels to verify in warehouse';
+    }
+  }
+
+  function undoSessionScan(cn, prevSnapshot) {
+    if (!App.Storage || !App.Storage.undoLastScan) return;
+    const r = App.Storage.undoLastScan(cn, prevSnapshot);
+    if (!r.ok) {
+      toast(r.error || 'Undo failed', 'warning');
+      return;
+    }
+    ui.session.log = ui.session.log.filter((it) => it.cn !== cn || it.isDup);
+    if (ui.session.valid > 0) ui.session.valid--;
+    setScanFeedbackActions([]);
+    $('scan-fb-title').textContent = `UNDONE — ${cn}`;
+    $('scan-fb-sub').textContent = `Reverted cleanly to ${r.parcel.status}`;
+    toast(`Scan Undone: ${cn} -> ${r.parcel.status}`, 'info');
+    renderReturnSession();
+    renderAll();
+  }
+
+  function swapSessionScan(cn, targetMode) {
+    if (!App.Storage || !App.Storage.swapScanType) return;
+    const r = App.Storage.swapScanType(cn, targetMode);
+    if (!r.ok) {
+      toast(r.error || 'Swap failed', 'warning');
+      return;
+    }
+    const label = targetMode === 'return' ? 'Returned & Verified' : 'Dispatched (In Transit)';
+    ui.session.log.forEach((it) => {
+      if (it.cn === cn && !it.isDup) {
+        it.scanType = targetMode;
+        it.tag = targetMode === 'return' ? 'RETURN' : 'DISPATCH';
+        it.chipCls = targetMode === 'return' ? 'chip-purple' : 'chip-green';
+        it.detail = `${r.parcel.courier} • Moved to ${label}`;
+      }
+    });
+    setScanFeedbackActions([
+      { label: 'Undo Scan', cls: 'btn btn-sm', onClick: () => undoSessionScan(cn, null) }
+    ]);
+    $('scan-fb-title').textContent = `FIXED (${targetMode.toUpperCase()}) — ${cn}`;
+    $('scan-fb-sub').textContent = `Moved to ${label} (${r.parcel.courier})`;
+    toast(`Moved ${cn} to ${label}!`, 'success');
+    renderReturnSession();
+    renderAll();
+  }
+
   function renderReturnSession() {
     $('sess-valid').textContent = ui.session.valid;
     if ($('live-scan-count')) $('live-scan-count').textContent = ui.session.valid;
@@ -1625,14 +1704,22 @@
     $('sess-leopards').textContent = ui.session.leopards;
     $('sess-trax').textContent = ui.session.trax;
     const box = $('return-scan-stream');
-    if (ui.session.log.length === 0) return;
+    if (ui.session.log.length === 0) {
+      box.innerHTML = `<div class="empty-state" style="padding:20px 0;">No scans yet in this session</div>`;
+      return;
+    }
     box.innerHTML = ui.session.log
       .map(
-        (it) => `
+        (it, idx) => `
       <div class="feed-row ${it.isDup ? 'is-dup' : ''}">
-        <div style="min-width:0;">
+        <div style="min-width:0; flex:1;">
           <div class="mono" style="font-weight:600;">${esc(it.cn)}</div>
           <div style="font-size:11.5px; color:${it.isDup ? 'var(--red-text)' : 'var(--text-muted)'};">${esc(it.detail)}</div>
+          ${!it.isDup && it.scanType ? `
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:5px;">
+            <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:11px;" data-scan-undo="${idx}">Undo</button>
+            <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:11px;" data-scan-swap="${idx}" data-swap-to="${it.scanType === 'return' ? 'dispatch' : 'return'}">${it.scanType === 'return' ? 'Move to Dispatch' : 'Move to Return'}</button>
+          </div>` : ''}
         </div>
         <div style="text-align:right; flex-shrink:0;">
           <span class="chip ${it.chipCls}">${esc(it.tag)}</span>
@@ -1642,18 +1729,58 @@
     `
       )
       .join('');
+    box.querySelectorAll('[data-scan-undo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const it = ui.session.log[Number(btn.getAttribute('data-scan-undo'))];
+        if (it) undoSessionScan(it.cn, it.prevSnapshot);
+      });
+    });
+    box.querySelectorAll('[data-scan-swap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const it = ui.session.log[Number(btn.getAttribute('data-scan-swap'))];
+        const to = btn.getAttribute('data-swap-to');
+        if (it && to) swapSessionScan(it.cn, to);
+      });
+    });
   }
 
-  function handleReturnScan(rawCode, fromOverviewGate) {
+  function handleReturnScan(rawCode, fromOverviewGate, forceReturn) {
     const condEl = $('inp-return-condition');
     const returnReason = condEl ? condEl.value : 'Sealed / Intact Return';
     const res = App.Storage.processReturnScan(rawCode, {
       returnReason,
-      returnPhoto: ui.pendingReturnPhoto || ''
+      returnPhoto: ui.pendingReturnPhoto || '',
+      forceReturn: Boolean(forceReturn)
     });
     if (res.outcome === 'empty') return;
     const t = nowClock();
     const fbCard = $('scan-feedback-card');
+
+    if (res.outcome === 'wrong_mode') {
+      const p = res.parcel;
+      App.Audio.playUnknownChime();
+      flashScreen('flash-yellow');
+      fbCard.className = 'scan-feedback-card unknown';
+      $('scan-fb-title').textContent = `WRONG MODE (PENDING PARCEL) — ${p.trackingNumber}`;
+      $('scan-fb-sub').textContent = `Yeh parcel abhi Pending (Load Sheet) mein hai — Return mode mein ghalti se scan hua!`;
+      setScanFeedbackActions([
+        {
+          label: 'Switch to Dispatch & Scan',
+          cls: 'btn btn-sm btn-primary',
+          onClick: () => {
+            switchScannerModeUI('dispatch');
+            handleDispatchScan(p.trackingNumber);
+          }
+        },
+        {
+          label: 'Force Return Anyway',
+          cls: 'btn btn-sm',
+          onClick: () => handleReturnScan(p.trackingNumber, fromOverviewGate, true)
+        }
+      ]);
+      toast(`Blocked! ${p.trackingNumber} Pending hai — Dispatch mode mein scan karein`, 'warning');
+      return;
+    }
 
     if (res.outcome === 'valid') {
       const p = res.parcel;
@@ -1671,8 +1798,12 @@
       fbCard.className = 'scan-feedback-card valid';
       $('scan-fb-title').textContent = `VALID RETURN — ${p.trackingNumber}`;
       $('scan-fb-sub').textContent = `${p.courier} • ${p.orderId || 'N/A'}${p.itemDescription ? ' • ' + p.itemDescription : ''} • ${p.returnReason || 'Sealed'}`;
+      setScanFeedbackActions([
+        { label: 'Undo', cls: 'btn btn-sm', onClick: () => undoSessionScan(p.trackingNumber, res.prevSnapshot) },
+        { label: 'Ghalti? Move to Dispatch', cls: 'btn btn-sm', onClick: () => swapSessionScan(p.trackingNumber, 'dispatch') }
+      ]);
 
-      ui.session.log.unshift({ cn: p.trackingNumber, detail: `${p.courier} • ${p.returnReason || 'Verified Return'}`, tag: p.claimStatus && p.claimStatus !== 'None' ? 'CLAIM' : 'OK', chipCls: p.claimStatus && p.claimStatus !== 'None' ? 'chip-red' : 'chip-green', time: t, isDup: false });
+      ui.session.log.unshift({ cn: p.trackingNumber, scanType: 'return', prevSnapshot: res.prevSnapshot, detail: `${p.courier} • ${p.returnReason || 'Verified Return'}`, tag: p.claimStatus && p.claimStatus !== 'None' ? 'CLAIM' : 'RETURN', chipCls: p.claimStatus && p.claimStatus !== 'None' ? 'chip-red' : 'chip-purple', time: t, isDup: false });
       pushIntakeEvent({ cn: p.trackingNumber, courier: p.courier, sub: `${p.returnReason || 'Physical return verified'}`, status: 'Returned', chipCls: 'chip-purple', time: t, isDup: false });
       if (fromOverviewGate) toast(`Return Verified: ${p.trackingNumber}`, 'success');
       renderReturnSession();
@@ -1687,6 +1818,9 @@
       fbCard.className = 'scan-feedback-card duplicate';
       $('scan-fb-title').textContent = `ALREADY SCANNED on ${when} (Attempt #${res.attemptCount || 2})`;
       $('scan-fb-sub').textContent = `DUPLICATE RETURN BLOCKED: ${p.trackingNumber} (${p.courier})`;
+      setScanFeedbackActions([
+        { label: 'Move to Dispatch', cls: 'btn btn-sm', onClick: () => swapSessionScan(p.trackingNumber, 'dispatch') }
+      ]);
 
       if (fromOverviewGate) {
         showGateDupBanner(`DUPLICATE RETURN SCAN (${p.trackingNumber})`, `ALREADY SCANNED on ${when} (Attempt #${res.attemptCount || 2})`, p.trackingNumber);
@@ -1702,6 +1836,7 @@
       fbCard.className = 'scan-feedback-card unknown';
       $('scan-fb-title').textContent = `UNKNOWN PARCEL — ${res.trackingNumber}`;
       $('scan-fb-sub').textContent = 'Not found in ledger. Confirm popup to log as unrecorded return.';
+      setScanFeedbackActions([]);
 
       ui.pendingUnknownCN = res.trackingNumber;
       $('unknown-tracking-display').textContent = res.trackingNumber;
@@ -1729,8 +1864,12 @@
       fbCard.className = 'scan-feedback-card valid';
       $('scan-fb-title').textContent = `PROCESSING — ${p.trackingNumber}`;
       $('scan-fb-sub').textContent = `Load Sheet → Processing • ${p.courier} • ${p.orderId || 'N/A'}`;
+      setScanFeedbackActions([
+        { label: 'Undo', cls: 'btn btn-sm', onClick: () => undoSessionScan(p.trackingNumber, res.prevSnapshot) },
+        { label: 'Ghalti? Move to Return', cls: 'btn btn-sm', onClick: () => swapSessionScan(p.trackingNumber, 'return') }
+      ]);
 
-      ui.session.log.unshift({ cn: p.trackingNumber, detail: `${p.courier} • Load → Processing`, tag: 'PROCESSING', chipCls: 'chip-green', time: t, isDup: false });
+      ui.session.log.unshift({ cn: p.trackingNumber, scanType: 'dispatch', prevSnapshot: res.prevSnapshot, detail: `${p.courier} • Load → Processing`, tag: 'DISPATCH', chipCls: 'chip-green', time: t, isDup: false });
       pushIntakeEvent({ cn: p.trackingNumber, courier: p.courier, sub: 'Load Sheet → Processing', status: 'Processing', chipCls: 'chip-green', time: t, isDup: false });
       renderReturnSession();
       renderAll();
@@ -1743,7 +1882,21 @@
 
       fbCard.className = 'scan-feedback-card duplicate';
       $('scan-fb-title').textContent = `ALREADY ${String(p.status || 'DISPATCHED').toUpperCase()} — ${p.trackingNumber}`;
-      $('scan-fb-sub').textContent = `Duplicate dispatch scan blocked (${p.courier})`;
+      $('scan-fb-sub').textContent = `Dispatch mode on hai! Agar yeh Return parcel hai toh neeche 1 click mein Return scan karein.`;
+      setScanFeedbackActions(
+        p.status !== 'Returned & Verified'
+          ? [
+              {
+                label: 'Switch to Return & Scan',
+                cls: 'btn btn-sm btn-primary',
+                onClick: () => {
+                  switchScannerModeUI('return');
+                  handleReturnScan(p.trackingNumber, false, false);
+                }
+              }
+            ]
+          : []
+      );
 
       ui.session.log.unshift({ cn: p.trackingNumber, detail: `Already ${p.status}`, tag: 'DUPLICATE', chipCls: 'chip-red', time: t, isDup: true });
       toast(`Already ${p.status}: ${p.trackingNumber}`, 'error');
@@ -1754,7 +1907,8 @@
       flashScreen('flash-yellow');
       fbCard.className = 'scan-feedback-card unknown';
       $('scan-fb-title').textContent = `NOT IN LOAD SHEET — ${res.trackingNumber}`;
-      $('scan-fb-sub').textContent = 'Upload Load Sheet first or add via Orders → New Order.';
+      $('scan-fb-sub').textContent = 'Upload Load Sheet first or wait for Auto API Order Sync.';
+      setScanFeedbackActions([]);
       toast(`Not in Load Sheet: ${res.trackingNumber}`, 'warning');
     }
   }
@@ -3521,23 +3675,37 @@
       App.TrackingAPI.startTimelyTrackingLoop(() => renderAll());
     }
 
-    // Automatic background New Order Sync on startup (last 3 days, max once per 15 min)
+    // Continuous Timely Automatic New Order Sync (startup + every 3 minutes — zero manual button needed!)
     if (App.TrackingAPI && App.TrackingAPI.syncNewOrdersFromAPI) {
-      setTimeout(() => {
+      let autoOrderSyncBusy = false;
+      const runContinuousOrderSync = (daysWindow) => {
+        if (autoOrderSyncBusy) return;
         try {
           const cfg = App.TrackingAPI.loadConfig();
           const hasKeys = App.TrackingAPI.hasLiveCredentials('Leopards', cfg) || App.TrackingAPI.hasLiveCredentials('Trax', cfg);
           if (!hasKeys) return;
-          const lastMs = cfg.lastOrderSyncAt ? Date.parse(cfg.lastOrderSyncAt) : 0;
-          if (lastMs && Date.now() - lastMs < 15 * 60 * 1000) return;
-          App.TrackingAPI.syncNewOrdersFromAPI({ days: 3 }).then((res) => {
-            if (res && res.ok && (res.added > 0 || res.updated > 0)) {
-              renderAll();
-              if (res.added > 0) toast(`Auto-synced +${res.added} new order(s) from Courier API!`, 'success');
-            }
-          }).catch(() => {});
-        } catch (_) {}
-      }, 6500);
+          autoOrderSyncBusy = true;
+          App.TrackingAPI.syncNewOrdersFromAPI({ days: daysWindow || 3 })
+            .then((res) => {
+              if (res && res.ok && (res.added > 0 || res.updated > 0)) {
+                renderAll();
+                if (res.added > 0) {
+                  toast(`Auto-synced +${res.added} new order(s) from Courier API!`, 'success');
+                }
+              }
+            })
+            .catch(() => {})
+            .finally(() => {
+              autoOrderSyncBusy = false;
+            });
+        } catch (_) {
+          autoOrderSyncBusy = false;
+        }
+      };
+      // First sync 3.5s after boot (last 7 days — restores any accidentally deleted recent orders too!)
+      setTimeout(() => runContinuousOrderSync(7), 3500);
+      // Continuous timely sync every 3 minutes automatically
+      setInterval(() => runContinuousOrderSync(3), 3 * 60 * 1000);
     }
 
     if ('serviceWorker' in navigator && global.location && global.location.protocol === 'https:') {

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=68" />
+  <link rel="stylesheet" href="css/styles.css?v=69" />
   <script src="vendor/html5-qrcode.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -218,10 +218,6 @@
           <p class="page-sub">Live dispatch, load sheets &amp; return summary</p>
         </div>
         <div class="btn-group">
-          <button type="button" id="btn-dash-sync-orders-api" class="btn btn-primary" title="Pull new Leopards &amp; Trax orders directly from Courier API (no CSV needed)">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-            <span id="lbl-dash-sync-orders-api">Sync Orders (API)</span>
-          </button>
           <button type="button" id="btn-dash-verify-courier" class="btn" title="Check Courier API for scanned parcels &amp; detect handover/courier issues">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             <span id="lbl-dash-verify-courier">Verify Courier Scans</span>
@@ -230,7 +226,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             <span>Upload Sheet</span>
           </button>
-          <button type="button" id="btn-dash-new-order" class="btn">
+          <button type="button" id="btn-dash-new-order" class="btn btn-primary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>New Order</span>
           </button>
@@ -784,6 +780,7 @@
         <div style="min-width:0; flex:1;">
           <div class="scan-fb-title" id="scan-fb-title">Ready to scan</div>
           <div class="scan-fb-sub" id="scan-fb-sub">Start camera or use USB barcode gun</div>
+          <div id="scan-fb-actions" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
         </div>
         <div class="scan-fb-counter" aria-label="Session scanned count">
           <span class="scan-fb-counter-lbl">SCANNED</span>
@@ -1685,15 +1682,15 @@
     </div>
   </div>
 
-  <script src="js/security.js?v=68"></script>
-  <script src="js/couriers.js?v=68"></script>
-  <script src="js/aging.js?v=68"></script>
-  <script src="js/audio.js?v=68"></script>
-  <script src="js/storage.js?v=68"></script>
-  <script src="js/cloud-sync.js?v=68"></script>
-  <script src="js/tracking-api.js?v=68"></script>
-  <script src="js/csv.js?v=68"></script>
-  <script src="js/scanner.js?v=68"></script>
-  <script src="js/app.js?v=68"></script>
+  <script src="js/security.js?v=69"></script>
+  <script src="js/couriers.js?v=69"></script>
+  <script src="js/aging.js?v=69"></script>
+  <script src="js/audio.js?v=69"></script>
+  <script src="js/storage.js?v=69"></script>
+  <script src="js/cloud-sync.js?v=69"></script>
+  <script src="js/tracking-api.js?v=69"></script>
+  <script src="js/csv.js?v=69"></script>
+  <script src="js/scanner.js?v=69"></script>
+  <script src="js/app.js?v=69"></script>
 </body>
 </html>

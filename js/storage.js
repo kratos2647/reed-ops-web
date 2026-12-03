@@ -540,9 +540,16 @@
         deliveredAt: finalStatus === 'Delivered' ? (row.deliveredAt || nowISO) : null,
         unrecordedReturn: Boolean(row.unrecordedReturn),
         notes: cleanStr(row.notes, 240),
+        restoredAt: nowISO,
         createdAt: nowISO,
         updatedAt: nowISO
       };
+      // If this CN was previously deleted by mistake, unblock it from deletedIds so Cloud Sync keeps it!
+      if (Array.isArray(s.deletedIds) && s.deletedIds.length) {
+        s.deletedIds = s.deletedIds.filter(
+          (id) => id !== trackingNumber && App.Couriers.normalizeTracking(id) !== trackingNumber
+        );
+      }
       existingMap.set(trackingNumber, record);
       added.push(record);
     });
@@ -633,6 +640,13 @@
     }
 
     if (parcel.status === 'Booked / Pickup') {
+      const prevSnapshot = {
+        status: parcel.status,
+        dispatchDate: parcel.dispatchDate,
+        dispatchedAt: parcel.dispatchedAt || null,
+        dispatchScanned: Boolean(parcel.dispatchScanned),
+        courierStatus: parcel.courierStatus || ''
+      };
       const nowISO = new Date().toISOString();
       parcel.status = 'In Transit';
       parcel.dispatchDate = App.Aging.getTodayISO();
@@ -642,7 +656,7 @@
       parcel.updatedAt = nowISO;
       save();
       audit('DISPATCH_SCAN', `Load Sheet -> Processing: ${code} (${parcel.courier})`);
-      return { outcome: 'valid', trackingNumber: code, parcel };
+      return { outcome: 'valid', trackingNumber: code, parcel, prevSnapshot };
     }
 
     parcel.duplicateDispatchAttempts = (parcel.duplicateDispatchAttempts || 0) + 1;
@@ -691,6 +705,23 @@
     }
 
     const meta = returnMeta || {};
+    // Smart Wrong-Mode Guard: block accidental Return Scan on a Pending (Booked / Pickup) parcel unless forced
+    if (parcel.status === 'Booked / Pickup' && !meta.forceReturn) {
+      return {
+        outcome: 'wrong_mode',
+        expectedMode: 'dispatch',
+        trackingNumber: code,
+        parcel
+      };
+    }
+
+    const prevSnapshot = {
+      status: parcel.status,
+      returnedAt: parcel.returnedAt || null,
+      returnScanned: Boolean(parcel.returnScanned),
+      returnReason: parcel.returnReason || '',
+      claimStatus: parcel.claimStatus || 'None'
+    };
     const reason = cleanStr(meta.returnReason || 'Sealed / Intact Return', 100);
     const isClaimEligible = Boolean(reason && reason !== 'Sealed / Intact Return');
     const previousStatus = parcel.status;
@@ -713,8 +744,72 @@
       trackingNumber: code,
       parcel,
       previousStatus,
-      previousDays: previousEval.days
+      previousDays: previousEval.days,
+      prevSnapshot
     };
+  }
+
+  function undoLastScan(trackingRaw, prevSnapshot) {
+    const code = App.Couriers.normalizeTracking(trackingRaw);
+    const parcel = findByTracking(code);
+    if (!parcel) return { ok: false, error: 'Parcel not found' };
+    const snap = prevSnapshot || {};
+    const nowISO = new Date().toISOString();
+    if (snap.status) {
+      parcel.status = snap.status;
+    } else if (parcel.status === 'Returned & Verified') {
+      parcel.status = 'Return In Transit';
+    } else if (parcel.status === 'In Transit' && parcel.dispatchScanned) {
+      parcel.status = 'Booked / Pickup';
+    }
+    if ('dispatchDate' in snap) parcel.dispatchDate = snap.dispatchDate;
+    if ('dispatchedAt' in snap) parcel.dispatchedAt = snap.dispatchedAt;
+    if ('dispatchScanned' in snap) parcel.dispatchScanned = Boolean(snap.dispatchScanned);
+    if ('courierStatus' in snap) parcel.courierStatus = snap.courierStatus;
+    if ('returnedAt' in snap) parcel.returnedAt = snap.returnedAt;
+    if ('returnScanned' in snap) parcel.returnScanned = Boolean(snap.returnScanned);
+    if ('returnReason' in snap) parcel.returnReason = snap.returnReason;
+    if ('claimStatus' in snap) parcel.claimStatus = snap.claimStatus;
+    parcel.updatedAt = nowISO;
+    save();
+    audit('SCAN_UNDO', `Reverted accidental scan on ${code} -> ${parcel.status}`);
+    return { ok: true, parcel };
+  }
+
+  function swapScanType(trackingRaw, targetMode) {
+    const code = App.Couriers.normalizeTracking(trackingRaw);
+    const parcel = findByTracking(code);
+    if (!parcel) return { ok: false, error: 'Parcel not found' };
+    const nowISO = new Date().toISOString();
+    if (targetMode === 'return') {
+      parcel.dispatchScanned = false;
+      parcel.dispatchedAt = null;
+      parcel.status = 'Returned & Verified';
+      parcel.returnScanned = true;
+      parcel.returnedAt = nowISO;
+      parcel.returnReason = parcel.returnReason || 'Sealed / Intact Return';
+      parcel.claimStatus = parcel.claimStatus || 'None';
+      parcel.updatedAt = nowISO;
+      save();
+      audit('SCAN_SWAP', `Swapped Dispatch -> Return on ${code}`);
+      return { ok: true, parcel, mode: 'return' };
+    }
+    if (targetMode === 'dispatch') {
+      parcel.returnScanned = false;
+      parcel.returnedAt = null;
+      parcel.returnReason = '';
+      parcel.claimStatus = 'None';
+      parcel.status = 'In Transit';
+      parcel.dispatchScanned = true;
+      parcel.dispatchedAt = nowISO;
+      parcel.dispatchDate = App.Aging.getTodayISO();
+      parcel.courierStatus = 'Dispatched / Processing';
+      parcel.updatedAt = nowISO;
+      save();
+      audit('SCAN_SWAP', `Swapped Return -> Dispatch on ${code}`);
+      return { ok: true, parcel, mode: 'dispatch' };
+    }
+    return { ok: false, error: 'Invalid target mode' };
   }
 
   function logUnrecordedReturn({ trackingNumber, courier, orderId, notes }) {
@@ -1122,6 +1217,8 @@
     deleteParcel,
     processDispatchScan,
     processReturnScan,
+    undoLastScan,
+    swapScanType,
     logUnrecordedReturn,
     getUnconfirmedShipperReturns,
     confirmDeliveredToShipperReturns,
