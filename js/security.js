@@ -233,13 +233,97 @@
     return maxLen ? cleaned.slice(0, maxLen) : cleaned;
   }
 
-  function safeJSONParse(text) {
-    return JSON.parse(text, (key, value) => {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-        return undefined;
+  function safeJSONParse(text, fallback) {
+    try {
+      return JSON.parse(text, (key, value) => {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+          return undefined;
+        }
+        return value;
+      });
+    } catch (_) {
+      return fallback !== undefined ? fallback : null;
+    }
+  }
+
+  function isValidImageDataUrl(val) {
+    if (typeof val !== 'string') return false;
+    if (val.length > 5 * 1024 * 1024) return false;
+    return /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val.trim());
+  }
+
+  function getLocalApiToken() {
+    try {
+      const meta = document.querySelector('meta[name="reed-local-token"]');
+      return meta ? String(meta.getAttribute('content') || '').trim() : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function pbkdf2Hex(secret, saltHex, iterations) {
+    const iters = iterations || 210000;
+    if (global.crypto && global.crypto.subtle && global.TextEncoder) {
+      try {
+        const enc = new TextEncoder();
+        const keyMat = await global.crypto.subtle.importKey(
+          'raw',
+          enc.encode(String(secret)),
+          { name: 'PBKDF2' },
+          false,
+          ['deriveBits']
+        );
+        const bits = await global.crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: enc.encode(String(saltHex)),
+            iterations: iters,
+            hash: 'SHA-256'
+          },
+          keyMat,
+          256
+        );
+        return (
+          'pbkdf2_v2:' +
+          Array.from(new Uint8Array(bits))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('')
+        );
+      } catch (_) {
+        // Fallback below only if subtle crypto is unavailable (e.g. file://)
       }
-      return value;
-    });
+    }
+    let hash = `${saltHex}:${secret}`;
+    for (let i = 0; i < 4000; i++) {
+      hash = await sha256Hex(`${saltHex}:${hash}`);
+    }
+    return 'sha256_fb:' + hash;
+  }
+
+  async function verifySecretHash(secret, salt, storedHash, legacyRounds) {
+    if (!storedHash || !salt) return false;
+    if (storedHash.startsWith('pbkdf2_v2:')) {
+      const calc = await pbkdf2Hex(secret, salt, 210000);
+      return calc === storedHash;
+    }
+    if (storedHash.startsWith('sha256_fb:')) {
+      let hash = `${salt}:${secret}`;
+      for (let i = 0; i < 4000; i++) {
+        hash = await sha256Hex(`${salt}:${hash}`);
+      }
+      return 'sha256_fb:' + hash === storedHash;
+    }
+    // Legacy migration path for pre-hardening hashes
+    let hash = `${salt}:${secret}`;
+    for (let i = 0; i < (legacyRounds || 2000); i++) {
+      hash = await sha256Hex(`${salt}:${hash}`);
+    }
+    return hash === storedHash;
+  }
+
+  function nextLockoutMs(level) {
+    const mult = Math.min(Math.pow(2, Math.max(0, Number(level) || 0)), 10);
+    return LOCKOUT_MS * mult;
   }
 
   // -------------------------------------------------------------------------
@@ -252,15 +336,12 @@
     }
     const cfg = loadConfig();
     const salt = randomHex(16);
-    // Iterated key-stretching (2,000 rounds of SHA-256)
-    let hash = `${salt}:${clean}`;
-    for (let i = 0; i < 2000; i++) {
-      hash = await sha256Hex(`${salt}:${hash}`);
-    }
+    const hash = await pbkdf2Hex(clean, salt, 210000);
     cfg.pinEnabled = true;
     cfg.pinSalt = salt;
     cfg.pinHash = hash;
     cfg.failedAttempts = 0;
+    cfg.lockoutLevel = 0;
     cfg.lockedUntil = 0;
     if (autoLockMinutes !== undefined) cfg.autoLockMinutes = Number(autoLockMinutes) || 0;
     if (operatorName !== undefined) cfg.operatorName = sanitizeText(operatorName, 40) || 'Warehouse Staff';
@@ -268,7 +349,7 @@
     isLocked = false;
     adminVerifiedUntil = Date.now() + 5 * 60 * 1000;
     markSessionUnlocked();
-    logAudit('SECURITY', 'Admin PIN protection enabled/updated');
+    logAudit('SECURITY', 'Admin PIN protection enabled/updated (PBKDF2-SHA256)');
     resetIdleTimer();
     return { ok: true };
   }
@@ -284,13 +365,17 @@
     }
 
     const clean = String(pinPlain || '').trim();
-    let hash = `${cfg.pinSalt}:${clean}`;
-    for (let i = 0; i < 2000; i++) {
-      hash = await sha256Hex(`${cfg.pinSalt}:${hash}`);
-    }
+    const matched = await verifySecretHash(clean, cfg.pinSalt, cfg.pinHash, 2000);
 
-    if (hash === cfg.pinHash) {
+    if (matched) {
+      // Transparently upgrade legacy SHA-256 PIN hash to PBKDF2-SHA256
+      if (!String(cfg.pinHash || '').startsWith('pbkdf2_v2:') && isCryptoAvailable()) {
+        const newSalt = randomHex(16);
+        cfg.pinSalt = newSalt;
+        cfg.pinHash = await pbkdf2Hex(clean, newSalt, 210000);
+      }
       cfg.failedAttempts = 0;
+      cfg.lockoutLevel = 0;
       cfg.lockedUntil = 0;
       saveConfig(cfg);
       isLocked = false;
@@ -304,10 +389,12 @@
     cfg.failedAttempts = (cfg.failedAttempts || 0) + 1;
     let error = `Incorrect PIN (${cfg.failedAttempts}/${MAX_FAILED_ATTEMPTS} attempts).`;
     if (cfg.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-      cfg.lockedUntil = Date.now() + LOCKOUT_MS;
+      const waitMs = nextLockoutMs(cfg.lockoutLevel || 0);
+      cfg.lockoutLevel = Math.min((cfg.lockoutLevel || 0) + 1, 5);
+      cfg.lockedUntil = Date.now() + waitMs;
       cfg.failedAttempts = 0;
-      error = '5 failed attempts! Locked for 30 seconds.';
-      logAudit('AUTH_LOCKOUT', 'Brute-force lockout triggered after 5 failed PIN attempts');
+      error = `5 failed attempts! Locked for ${Math.round(waitMs / 1000)} seconds.`;
+      logAudit('AUTH_LOCKOUT', `Brute-force lockout triggered (${Math.round(waitMs / 1000)}s)`);
     } else {
       logAudit('AUTH_FAIL', `Failed PIN attempt #${cfg.failedAttempts}`);
     }
@@ -358,37 +445,15 @@
   }
 
   async function ensureDefaultHostPin() {
-    const cfg = loadConfig();
-    if (cfg.hostPinInitialized) return false;
-    const res = await setPin('2647', cfg.autoLockMinutes || 30, cfg.operatorName || 'REED Host');
-    if (res && res.ok) {
-      const upd = loadConfig();
-      upd.hostPinInitialized = true;
-      saveConfig(upd);
-      return true;
-    }
+    // Hardcoded default PINs are disabled (18-Lock Security Audit: Locks 1 & 6).
+    // Configure Admin PIN explicitly in Settings -> Warehouse PIN & Staff.
     return false;
   }
 
   async function ensureDefaultAdmin() {
-    if (getStaffList().length > 0) return false;
-    const salt = randomHex(12);
-    const hash = await hashPassword(salt, 'admin123');
-    saveStaffList([
-      {
-        id: 'admin',
-        name: 'VIRSA Admin',
-        phone: '',
-        role: 'admin',
-        active: true,
-        isDefaultSeed: true,
-        permissions: Object.assign({}, ROLE_PRESETS.admin),
-        passSalt: salt,
-        passHash: hash,
-        updatedAt: new Date().toISOString()
-      }
-    ]);
-    return true;
+    // Hardcoded default admin accounts are disabled (18-Lock Security Audit: Locks 1 & 6).
+    // Create Admin & Staff accounts explicitly in Settings -> Staff Accounts.
+    return false;
   }
 
   function getCurrentStaff() {
@@ -452,11 +517,7 @@
   }
 
   async function hashPassword(salt, password) {
-    let hash = `${salt}:${password}`;
-    for (let i = 0; i < 1200; i++) {
-      hash = await sha256Hex(`${salt}:${hash}`);
-    }
-    return hash;
+    return pbkdf2Hex(password, salt, 210000);
   }
 
   async function saveStaffMember(input) {
@@ -478,11 +539,11 @@
 
     const list = getStaffList();
     const existingIdx = list.findIndex((u) => u.id === rawId);
-    if (existingIdx < 0 && password.length < 4) {
-      return { ok: false, error: 'Password must be at least 4 characters for new staff.' };
+    if (existingIdx < 0 && password.length < 8) {
+      return { ok: false, error: 'Password must be at least 8 characters for new staff.' };
     }
-    if (password && password.length < 4) {
-      return { ok: false, error: 'Password must be at least 4 characters.' };
+    if (password && password.length < 8) {
+      return { ok: false, error: 'Password must be at least 8 characters.' };
     }
 
     const preset = ROLE_PRESETS[role];
@@ -572,21 +633,32 @@
       return { ok: false, error: 'This staff account is currently disabled by Admin.' };
     }
 
-    const hash = await hashPassword(emp.passSalt || '', pass);
-    if (hash !== emp.passHash) {
+    const matched = await verifySecretHash(pass, emp.passSalt || '', emp.passHash || '', 1200);
+    if (!matched) {
       cfg.failedAttempts = (cfg.failedAttempts || 0) + 1;
       let err = `Incorrect Password (${cfg.failedAttempts}/${MAX_FAILED_ATTEMPTS} attempts).`;
       if (cfg.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-        cfg.lockedUntil = Date.now() + LOCKOUT_MS;
+        const waitMs = nextLockoutMs(cfg.lockoutLevel || 0);
+        cfg.lockoutLevel = Math.min((cfg.lockoutLevel || 0) + 1, 5);
+        cfg.lockedUntil = Date.now() + waitMs;
         cfg.failedAttempts = 0;
-        err = '5 failed attempts! Locked for 30 seconds.';
+        err = `5 failed attempts! Locked for ${Math.round(waitMs / 1000)} seconds.`;
       }
       saveConfig(cfg);
       logAudit('AUTH_FAIL', `Failed password for @${cleanId}`);
       return { ok: false, error: err };
     }
 
+    // Transparently upgrade legacy staff password hash to PBKDF2-SHA256
+    if (!String(emp.passHash || '').startsWith('pbkdf2_v2:') && isCryptoAvailable()) {
+      const upgradedSalt = randomHex(16);
+      emp.passSalt = upgradedSalt;
+      emp.passHash = await pbkdf2Hex(pass, upgradedSalt, 210000);
+      saveStaffList(staffList);
+    }
+
     cfg.failedAttempts = 0;
+    cfg.lockoutLevel = 0;
     cfg.lockedUntil = 0;
     saveConfig(cfg);
     isLocked = false;
@@ -828,6 +900,8 @@
     loadConfig,
     sanitizeText,
     safeJSONParse,
+    isValidImageDataUrl,
+    getLocalApiToken,
     setPin,
     verifyPin,
     disablePin,

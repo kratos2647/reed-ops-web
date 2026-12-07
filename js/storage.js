@@ -627,10 +627,44 @@
     return p;
   }
 
+  const ALLOWED_PATCH_FIELDS = {
+    trackingNumber: (v) => App.Couriers.normalizeTracking(v),
+    orderId: (v) => cleanStr(v, 80),
+    courier: (v) => cleanStr(v, 40),
+    dispatchDate: (v) => cleanStr(v, 20),
+    bookingDate: (v) => cleanStr(v, 20),
+    status: (v) => cleanStr(v, 40),
+    customerName: (v) => cleanStr(v, 80),
+    customerPhone: (v) => cleanStr(v, 30),
+    destinationCity: (v) => cleanStr(v, 60),
+    customerAddress: (v) => cleanStr(v, 220),
+    itemDescription: (v) => cleanStr(v, 200),
+    codAmount: (v) => Math.max(0, Number(v) || 0),
+    notes: (v) => cleanStr(v, 300),
+    returnReason: (v) => cleanStr(v, 100),
+    claimStatus: (v) => cleanStr(v, 40),
+    courierStatus: (v) => cleanStr(v, 100),
+    liveCheckpoint: (v) => cleanStr(v, 200),
+    paymentStatus: (v) => cleanStr(v, 30),
+    chequeNumber: (v) => cleanStr(v, 60),
+    chequeDate: (v) => cleanStr(v, 20),
+    shippingFee: (v) => Math.max(0, Number(v) || 0),
+    taxAmount: (v) => Math.max(0, Number(v) || 0),
+    netPayable: (v) => Number(v) || 0
+  };
+
   function updateParcel(id, patch) {
     const p = findById(id);
-    if (!p) return null;
-    Object.assign(p, patch, { updatedAt: new Date().toISOString() });
+    if (!p || !patch || typeof patch !== 'object') return null;
+    const safePatch = {};
+    Object.keys(patch).forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(ALLOWED_PATCH_FIELDS, k)) {
+        safePatch[k] = ALLOWED_PATCH_FIELDS[k](patch[k]);
+      } else if (k === 'returnPhoto' && App.Security && App.Security.isValidImageDataUrl(patch[k])) {
+        safePatch[k] = String(patch[k]).trim();
+      }
+    });
+    Object.assign(p, safePatch, { updatedAt: new Date().toISOString() });
     save();
     audit('EDIT', `Edited parcel ${p.trackingNumber}`);
     return p;
@@ -772,8 +806,8 @@
     parcel.returnScanned = true;
     parcel.returnReason = reason;
     parcel.claimStatus = isClaimEligible ? (meta.claimStatus || 'Claim Pending') : 'None';
-    if (meta.returnPhoto) {
-      parcel.returnPhoto = String(meta.returnPhoto);
+    if (meta.returnPhoto && (!App.Security || App.Security.isValidImageDataUrl(meta.returnPhoto))) {
+      parcel.returnPhoto = String(meta.returnPhoto).trim();
     }
     parcel.updatedAt = nowISO;
     save();
@@ -994,19 +1028,6 @@
     s.isSampleData = false;
     save();
   }
-
-  /**
-   * Future Cloud Sync Adapter Placeholder (Firebase Firestore / Google Sheets)
-   * Implement pushParcel / pullAll using your Firestore SDK or Apps Script Web App URL.
-   */
-  const SyncAdapter = {
-    provider: 'localStorage',
-    readyForCloud: true,
-    getCollectionPayload: () => ({
-      collection: 'dispatches',
-      documents: getParcels()
-    })
-  };
 
   function isCourierDeliveredToShipper(p) {
     if (!p || p.status !== 'Return In Transit') return false;
@@ -1273,7 +1294,6 @@
     importBackupJSON,
     clearAllData,
     resetToSampleData,
-    dismissSampleFlag,
-    SyncAdapter
+    dismissSampleFlag
   };
 })(window);

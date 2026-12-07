@@ -32,7 +32,7 @@
       traxApiKey: '',
       corsProxyUrl: '',
       autoMarkDeliveredOnSync: true,
-      autoLiveTrackEnabled: false,
+      autoLiveTrackEnabled: true,
       lastSyncedAt: null
     };
   }
@@ -42,6 +42,9 @@
       const raw = global.localStorage.getItem(API_CFG_KEY) || global.localStorage.getItem('virsa_ops_api_config_v1');
       if (!raw) return defaultApiConfig();
       const parsed = App.Security ? App.Security.safeJSONParse(raw) : JSON.parse(raw);
+      if (parsed && parsed.autoLiveTrackEnabled === undefined) {
+        parsed.autoLiveTrackEnabled = true;
+      }
       return Object.assign(defaultApiConfig(), parsed, { mode: 'live' });
     } catch (_) {
       return defaultApiConfig();
@@ -64,7 +67,7 @@
     return Boolean(
       global.location &&
         (global.location.hostname === 'localhost' || global.location.hostname === '127.0.0.1') &&
-        global.location.port === '8787'
+        (global.location.port === '8787' || global.location.port === '8788')
     );
   }
 
@@ -104,9 +107,12 @@
     const body = opts.body;
 
     if (isLocalProxyActive()) {
+      const proxyHeaders = { 'Content-Type': 'application/json' };
+      const localTok = App.Security && App.Security.getLocalApiToken ? App.Security.getLocalApiToken() : '';
+      if (localTok) proxyHeaders['X-Reed-Token'] = localTok;
       const proxyRes = await fetch('/api/proxy', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: proxyHeaders,
         body: JSON.stringify({
           url: targetUrl,
           method,
@@ -127,7 +133,21 @@
       return { ok: proxyRes.ok, status: proxyRes.status, data: json };
     }
 
-    const customProxy = String((cfg && cfg.corsProxyUrl) || '').trim();
+    const rawCustomProxy = String((cfg && cfg.corsProxyUrl) || '').trim();
+    let customProxy = '';
+    if (rawCustomProxy) {
+      try {
+        const parsedProxy = new URL(rawCustomProxy.replace('{url}', 'https://example.com'));
+        const isSafeHttps = parsedProxy.protocol === 'https:';
+        const isLocal = parsedProxy.protocol === 'http:' && (parsedProxy.hostname === '127.0.0.1' || parsedProxy.hostname === 'localhost');
+        if (!isSafeHttps && !isLocal) {
+          throw new Error('Custom proxy URL must use HTTPS or localhost.');
+        }
+        customProxy = rawCustomProxy;
+      } catch (e) {
+        throw new Error(e && e.message ? e.message : 'Invalid custom proxy URL.');
+      }
+    }
     const finalUrl = customProxy
       ? customProxy.includes('{url}')
         ? customProxy.replace('{url}', encodeURIComponent(targetUrl))
@@ -161,7 +181,7 @@
       return 'rts';
     }
     if (
-      /booked|order placed|pickup request|ready for pickup|information received|shipment created|manifested|not received|awaiting pickup/.test(s) &&
+      /^pending$|booked|order placed|pickup request|ready for pickup|information received|shipment created|manifested|not received|awaiting pickup/.test(s) &&
       !/picked up|arrived|in transit|dispatched|out for delivery|delivered/.test(s)
     ) {
       return 'booked';
@@ -192,7 +212,11 @@
       detail: h.status_reason ? `Reason: ${h.status_reason}` : ''
     }));
 
-    const latestStatus = (checkpoints[0] && checkpoints[0].status) || 'Booked';
+    const rawTopStatus = String(details.current_status || details.shipment_status || details.status || '');
+    const histLatest = (checkpoints[0] && checkpoints[0].status) || '';
+    const latestStatus = /\bcancel|\bvoid\b/i.test(`${rawTopStatus} ${histLatest}`)
+      ? (/\bcancel/i.test(rawTopStatus) ? rawTopStatus : histLatest || 'Shipment - Cancelled')
+      : (histLatest || rawTopStatus || 'Booked');
     const latestReason = history[0] && history[0].status_reason ? history[0].status_reason : '';
     const amountNum = orderInfo.amount !== undefined && orderInfo.amount !== null ? Number(orderInfo.amount) : null;
     const itemSummary = Array.isArray(orderInfo.items)
@@ -404,7 +428,10 @@
       detail: step.Reason || ''
     }));
 
-    const latestStatus = pkt.booked_packet_status || (checkpoints[0] && checkpoints[0].status) || 'In Transit';
+    const combinedSt = `${pkt.booked_packet_status || ''} ${(checkpoints[0] && checkpoints[0].status) || ''}`;
+    const latestStatus = /\bcancel|\bvoid\b/i.test(combinedSt)
+      ? 'Cancelled'
+      : (pkt.booked_packet_status || (checkpoints[0] && checkpoints[0].status) || 'In Transit');
     return {
       source: 'live',
       courier: 'Leopards',
@@ -539,11 +566,46 @@
   let autoTrackTimer = null;
   let autoTrackBusy = false;
 
+  function parseLeopardsPacketObject(pkt, fallbackCN) {
+    const cn = App.Couriers.normalizeTracking(pkt.track_number || pkt.booked_packet_cn || pkt.tracking_number || fallbackCN || '');
+    const rawDetail = Array.isArray(pkt['Tracking Detail']) ? pkt['Tracking Detail'] : [];
+    const checkpoints = rawDetail.map((step) => ({
+      status: step.Status || 'Update',
+      location: step.Origin || step.Destination || pkt.destination_city_name || 'Pakistan Hub',
+      timestamp: step.Activity_datetime || step.Activity_Date || '',
+      detail: step.Reason || ''
+    }));
+    const combinedSt = `${pkt.booked_packet_status || ''} ${(checkpoints[0] && checkpoints[0].status) || ''}`;
+    const latestStatus = /\bcancel|\bvoid\b/i.test(combinedSt)
+      ? 'Cancelled'
+      : (pkt.booked_packet_status || (checkpoints[0] && checkpoints[0].status) || 'In Transit');
+    return {
+      source: 'live',
+      courier: 'Leopards',
+      trackingNumber: cn,
+      orderId: pkt.booked_packet_order_id || '',
+      liveStatus: latestStatus,
+      normalizedState: classifyCourierStatus(latestStatus),
+      origin: pkt.origin_city_name || 'Origin',
+      destination: pkt.destination_city_name || 'Destination',
+      codAmount: pkt.booked_packet_collect_amount ? `Rs. ${pkt.booked_packet_collect_amount}` : '',
+      weight: pkt.booked_packet_weight ? `${pkt.booked_packet_weight}g` : '',
+      shippingMode: pkt.shipment_type || '',
+      consignee: pkt.consignment_name_eng || '',
+      consigneePhone: pkt.consignment_phone || '',
+      consigneeAddress: pkt.consignment_address || '',
+      syncedAt: new Date().toISOString(),
+      checkpoints: checkpoints.length
+        ? checkpoints
+        : [{ status: latestStatus, location: pkt.destination_city_name || 'Hub', timestamp: new Date().toISOString(), detail: 'Latest status from Leopards API' }]
+    };
+  }
+
   async function syncAllInTransit(onProgress, options) {
     const opts = options || {};
     const st = App.Storage.getState();
     if (!st || st.isSampleData || !Array.isArray(st.parcels) || st.parcels.length === 0) {
-      return { total: 0, synced: 0, failed: 0, skippedNoKey: 0, autoDelivered: 0, corsError: false, lastError: '' };
+      return { total: 0, synced: 0, failed: 0, skippedNoKey: 0, autoDelivered: 0, autoCancelled: 0, corsError: false, lastError: '' };
     }
     const minAgeMs = Number(opts.minAgeMs || 0);
     const now = Date.now();
@@ -562,41 +624,131 @@
     let failed = 0;
     let skippedNoKey = 0;
     let autoDelivered = 0;
+    let autoCancelled = 0;
     let corsError = false;
     let lastError = '';
+    let doneCount = 0;
 
-    for (let i = 0; i < active.length; i++) {
-      const p = active[i];
-      if (!hasLiveCredentials(p.courier, cfg)) {
-        skippedNoKey++;
-        if (onProgress) onProgress(i + 1, active.length, p);
-        continue;
-      }
-      const beforeStatus = p.status;
-      const res = await trackParcel(p.trackingNumber, p.courier, p);
-      if (res.ok) {
-        synced++;
-        const updated = App.Storage.findById(p.id);
-        if (beforeStatus !== 'Delivered' && updated && updated.status === 'Delivered') {
-          autoDelivered++;
-        }
+    const lcsActive = [];
+    const traxActive = [];
+    active.forEach((p) => {
+      const c = String(p.courier || '').toLowerCase();
+      if (c.includes('leopard')) {
+        if (hasLiveCredentials('Leopards', cfg)) lcsActive.push(p);
+        else { skippedNoKey++; doneCount++; if (onProgress) onProgress(doneCount, active.length, p); }
+      } else if (c.includes('trax')) {
+        if (hasLiveCredentials('Trax', cfg)) traxActive.push(p);
+        else { skippedNoKey++; doneCount++; if (onProgress) onProgress(doneCount, active.length, p); }
       } else {
-        failed++;
-        lastError = res.error || '';
-        if (res.corsBlocked) {
-          corsError = true;
-          break;
-        }
+        skippedNoKey++;
+        doneCount++;
+        if (onProgress) onProgress(doneCount, active.length, p);
       }
-      if (onProgress) onProgress(i + 1, active.length, p);
+    });
+
+    // 1. FAST BATCH LEOPARDS SYNC (50 CNs per single request!)
+    const lcsBatchSize = 50;
+    for (let i = 0; i < lcsActive.length; i += lcsBatchSize) {
+      const batch = lcsActive.slice(i, i + lcsBatchSize);
+      const byCn = new Map();
+      const cns = [];
+      batch.forEach((p) => {
+        const cn = App.Couriers.normalizeTracking(p.trackingNumber);
+        if (cn) { byCn.set(cn, p); cns.push(cn); }
+      });
+      try {
+        const res = await courierFetch(
+          DEFAULT_ENDPOINTS.leopardsApiUrl,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              api_key: cfg.leopardsApiKey,
+              api_password: cfg.leopardsApiPassword,
+              track_numbers: cns.join(',')
+            })
+          },
+          cfg
+        );
+        const data = res.data || {};
+        const list = Array.isArray(data.packet_list) ? data.packet_list : [];
+        const matched = new Set();
+        list.forEach((pkt) => {
+          const snap = parseLeopardsPacketObject(pkt);
+          const p = byCn.get(snap.trackingNumber);
+          if (!p) return;
+          matched.add(snap.trackingNumber);
+          const beforeSt = p.status;
+          persistTrackingSnapshot(p, snap, cfg);
+          synced++;
+          const updated = App.Storage.findById(p.id);
+          if (updated) {
+            if (beforeSt !== 'Delivered' && updated.status === 'Delivered') autoDelivered++;
+            if (beforeSt !== 'Cancelled' && updated.status === 'Cancelled') autoCancelled++;
+          }
+        });
+        batch.forEach((p) => {
+          const cn = App.Couriers.normalizeTracking(p.trackingNumber);
+          if (!matched.has(cn)) failed++;
+          doneCount++;
+          if (onProgress) onProgress(doneCount, active.length, p);
+        });
+      } catch (err) {
+        const fErr = formatFetchError(err);
+        failed += batch.length;
+        doneCount += batch.length;
+        lastError = fErr.error || '';
+        if (onProgress) onProgress(doneCount, active.length, batch[batch.length - 1]);
+        if (fErr.corsBlocked) { corsError = true; break; }
+      }
+    }
+
+    // 2. FAST PARALLEL TRAX SONIC SYNC (6 concurrent /api/shipment/track calls!)
+    const traxBase = getTraxBaseUrl(cfg);
+    const traxHeaders = { Authorization: cfg.traxApiKey, Accept: 'application/json' };
+    const traxConcurrency = 6;
+    for (let i = 0; i < traxActive.length; i += traxConcurrency) {
+      if (corsError) break;
+      const batch = traxActive.slice(i, i + traxConcurrency);
+      await Promise.all(
+        batch.map(async (p) => {
+          const cn = App.Couriers.normalizeTracking(p.trackingNumber);
+          const beforeSt = p.status;
+          try {
+            const url = `${traxBase}/api/shipment/track?tracking_number=${encodeURIComponent(cn)}&type=0`;
+            const res = await courierFetch(url, { method: 'GET', headers: traxHeaders }, cfg);
+            const data = res.data || {};
+            if (data.status === 0 && data.details) {
+              const snap = parseSonicShipmentDetails(data.details);
+              persistTrackingSnapshot(p, snap, cfg);
+              synced++;
+              const updated = App.Storage.findById(p.id);
+              if (updated) {
+                if (beforeSt !== 'Delivered' && updated.status === 'Delivered') autoDelivered++;
+                if (beforeSt !== 'Cancelled' && updated.status === 'Cancelled') autoCancelled++;
+              }
+            } else {
+              failed++;
+              lastError = data.message || 'Trax tracking error';
+            }
+          } catch (err) {
+            const fErr = formatFetchError(err);
+            failed++;
+            lastError = fErr.error || '';
+            if (fErr.corsBlocked) corsError = true;
+          }
+          doneCount++;
+          if (onProgress) onProgress(doneCount, active.length, p);
+        })
+      );
     }
 
     if (synced > 0) saveConfig({ lastSyncedAt: new Date().toISOString() });
     if (App.Security && !opts.silent) {
-      App.Security.logAudit('LIVE_SYNC', `Live synced ${synced}/${active.length} parcels (${failed} failed, ${skippedNoKey} missing key)`);
+      App.Security.logAudit('LIVE_SYNC', `Live synced ${synced}/${active.length} parcels (+${autoDelivered} delivered, +${autoCancelled} cancelled)`);
     }
 
-    return { total: active.length, synced, failed, skippedNoKey, autoDelivered, corsError, lastError };
+    return { total: active.length, synced, failed, skippedNoKey, autoDelivered, autoCancelled, corsError, lastError };
   }
 
   /**
@@ -1069,7 +1221,6 @@
             seenCN.add(cn);
             const rawSt = String(p.booked_packet_status || p.status || '').trim();
             const norm = classifyCourierStatus(rawSt);
-            if (norm === 'cancelled' && !existingCNSet.has(cn)) return;
             lcsFetched++;
             const codVal = parseFloat(String(p.cod_value || p.booked_packet_collect_amount || 0).replace(/[^\d.]/g, '')) || 0;
             const bDate = String(p.booking_date || '').slice(0, 10);
@@ -1173,7 +1324,6 @@
           if (!bDate || bDate < fromISO || bDate > toISO) return;
           seenCN.add(cn);
           const parsed = parseSonicShipmentDetails(d);
-          if (parsed.normalizedState === 'cancelled' && !existingCNSet.has(cn)) return;
           traxFetched++;
           const amtNum = parseFloat(String(parsed.codAmount || '0').replace(/[^\d.]/g, '')) || 0;
           rowsToUpsert.push({

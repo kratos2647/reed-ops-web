@@ -76,6 +76,8 @@
   // =========================================================================
   // 3. Pure-JS Offline Excel (.xlsx OOXML ZIP) Reader
   // =========================================================================
+  const MAX_INFLATED_BYTES = 25 * 1024 * 1024; // 25 MB anti-ZIP-bomb cap (Lock 15)
+
   async function inflateRawBytes(u8) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('This browser does not support built-in .xlsx unzipping. Save the Excel file as CSV and upload.');
@@ -84,8 +86,26 @@
     const writer = ds.writable.getWriter();
     writer.write(u8);
     writer.close();
-    const out = await new Response(ds.readable).arrayBuffer();
-    return new Uint8Array(out);
+    const reader = ds.readable.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_INFLATED_BYTES) {
+        try { await reader.cancel(); } catch (_) {}
+        throw new Error('Spreadsheet XML exceeds 25 MB safety limit (possible ZIP bomb).');
+      }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(total);
+    let pos = 0;
+    for (const c of chunks) {
+      out.set(c, pos);
+      pos += c.byteLength;
+    }
+    return out;
   }
 
   function colLettersToIndex(letters) {
@@ -452,9 +472,18 @@
   /**
    * Async universal importer supporting .csv, .tsv, .xls (HTML/CSV), and .xlsx (Excel OOXML).
    */
+  const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB upload cap (Lock 15)
+  const MAX_IMPORT_ROWS = 50000;
+
   async function parseSpreadsheetFile(file, customCouriers) {
     if (!file) return { rows: [], format: 'Unknown', error: 'No file selected.' };
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return { rows: [], format: 'Error', error: 'File too large (maximum 10 MB allowed).' };
+    }
     const name = String(file.name || '').toLowerCase();
+    if (!/\.(csv|xlsx|xls|tsv|txt)$/i.test(name)) {
+      return { rows: [], format: 'Error', error: 'Unsupported file type. Upload .csv, .xlsx, .xls, or .tsv only.' };
+    }
 
     try {
       const buf = await file.arrayBuffer();
@@ -466,9 +495,16 @@
         if (!isZip) {
           // Sometimes portals name a CSV or HTML table as .xlsx
           const txt = new TextDecoder('utf-8').decode(buf);
-          return parseDispatchCSV(txt, customCouriers);
+          const parsed = parseDispatchCSV(txt, customCouriers);
+          if (parsed.rows && parsed.rows.length > MAX_IMPORT_ROWS) {
+            return { rows: [], format: 'Error', error: `Row limit exceeded (max ${MAX_IMPORT_ROWS.toLocaleString()} rows).` };
+          }
+          return parsed;
         }
         const matrix = await parseXLSXArrayBuffer(buf);
+        if (matrix.length > MAX_IMPORT_ROWS) {
+          return { rows: [], format: 'Error', error: `Row limit exceeded (max ${MAX_IMPORT_ROWS.toLocaleString()} rows).` };
+        }
         return parseMatrixToParcels(matrix, customCouriers);
       }
 
@@ -481,7 +517,11 @@
       }
 
       const txt = new TextDecoder('utf-8').decode(buf);
-      return parseDispatchCSV(txt, customCouriers);
+      const parsed = parseDispatchCSV(txt, customCouriers);
+      if (parsed.rows && parsed.rows.length > MAX_IMPORT_ROWS) {
+        return { rows: [], format: 'Error', error: `Row limit exceeded (max ${MAX_IMPORT_ROWS.toLocaleString()} rows).` };
+      }
+      return parsed;
     } catch (err) {
       return {
         rows: [],
