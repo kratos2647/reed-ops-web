@@ -3408,7 +3408,8 @@
     $('btn-sec-lock-now').addEventListener('click', () => App.Security.lockNow());
     $('lock-unlock-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!lockForcePinMode && App.Security.getStaffList && App.Security.getStaffList().length > 0) {
+      const pinVisible = Boolean($('lock-pin-fields') && $('lock-pin-fields').style.display !== 'none');
+      if (!pinVisible && !lockForcePinMode && App.Security.getStaffList && App.Security.getStaffList().length > 0) {
         const uid = $('inp-login-id').value;
         const upass = $('inp-login-pass').value;
         let r = await App.Security.loginWithCredentials(uid, upass);
