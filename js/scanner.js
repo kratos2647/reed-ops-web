@@ -48,11 +48,13 @@
   let zoomRange = null;
   let torchSupported = false;
   let activeResolutionLabel = '';
+  let rearLenses = [];
+  let activeRearLensIdx = 0;
   let currentScanMode = 'barcode'; // 'barcode' (1D) | 'qr' (QR)
   let currentFacing = 'environment'; // 'environment' (back) | 'user' (front)
 
   const MIN_BARCODE_LEN = 6;
-  const CAM_CACHE_PREFIX = 'reed_best_cam_v2_';
+  const CAM_CACHE_PREFIX = 'reed_best_cam_v3_';
 
   function getScanMode() {
     return currentScanMode;
@@ -87,8 +89,23 @@
       zoomSupported: Boolean(zoomRange && zoomRange.max > 1.05),
       currentZoom,
       nativeAccelerated: hasNativeBarcodeDetector(),
-      resolution: activeResolutionLabel
+      resolution: activeResolutionLabel,
+      rearLensCount: rearLenses.length,
+      rearLensIndex: activeRearLensIdx
     };
+  }
+
+  function cycleRearLens() {
+    if (rearLenses.length < 2) return false;
+    activeRearLensIdx = (activeRearLensIdx + 1) % rearLenses.length;
+    const picked = rearLenses[activeRearLensIdx];
+    if (picked && picked.deviceId) {
+      try {
+        global.localStorage.setItem(CAM_CACHE_PREFIX + 'environment', picked.deviceId);
+      } catch (_) {}
+      return true;
+    }
+    return false;
   }
 
   function ensureCanvases() {
@@ -228,20 +245,21 @@
   }
 
   async function requestStreamByConstraint(videoConstraint) {
+    // Enforce min 1280x720 FIRST so Android/iOS WebRTC refuses blurry 640x480 VGA!
     const tiers = [
       Object.assign({}, videoConstraint, {
-        width: { ideal: 2560 },
-        height: { ideal: 1440 },
+        width: { min: 1280, ideal: 1920 },
+        height: { min: 720, ideal: 1080 },
+        frameRate: { ideal: 30 }
+      }),
+      Object.assign({}, videoConstraint, {
+        width: { min: 960, ideal: 1920 },
+        height: { min: 540, ideal: 1080 },
         frameRate: { ideal: 30 }
       }),
       Object.assign({}, videoConstraint, {
         width: { ideal: 1920 },
-        height: { ideal: 1080 },
-        frameRate: { ideal: 30 }
-      }),
-      Object.assign({}, videoConstraint, {
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
+        height: { ideal: 1080 }
       }),
       videoConstraint
     ];
@@ -256,19 +274,39 @@
     throw lastErr || new Error('Camera unavailable');
   }
 
+  async function refreshRearLensList(currentDeviceId) {
+    rearLenses = [];
+    activeRearLensIdx = 0;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const vids = devices.filter((d) => d && d.kind === 'videoinput' && d.deviceId);
+      const backOnly = vids.filter((d) => !/\bfront\b|\bselfie\b|facing\s*front|\buser\b/i.test(String(d.label || '')));
+      rearLenses = backOnly.length ? backOnly : vids;
+      if (currentDeviceId) {
+        const idx = rearLenses.findIndex((d) => d.deviceId === currentDeviceId);
+        if (idx >= 0) activeRearLensIdx = idx;
+      }
+    } catch (_) {}
+  }
+
   async function openBestCameraStream(facing) {
     const cacheKey = CAM_CACHE_PREFIX + facing;
     let cachedDeviceId = '';
     try {
-      cachedDeviceId = global.sessionStorage.getItem(cacheKey) || '';
+      cachedDeviceId = global.localStorage.getItem(cacheKey) || '';
     } catch (_) {}
 
     if (cachedDeviceId) {
       try {
-        return await requestStreamByConstraint({ deviceId: { exact: cachedDeviceId } });
+        const s = await requestStreamByConstraint({ deviceId: { exact: cachedDeviceId } });
+        const tr = s.getVideoTracks()[0];
+        const sid = tr && tr.getSettings ? tr.getSettings().deviceId : cachedDeviceId;
+        await refreshRearLensList(sid);
+        return s;
       } catch (_) {
         try {
-          global.sessionStorage.removeItem(cacheKey);
+          global.localStorage.removeItem(cacheKey);
         } catch (__) {}
       }
     }
@@ -287,55 +325,48 @@
     let bestTrack = bestStream.getVideoTracks()[0] || null;
     if (!bestTrack) return bestStream;
 
-    if (facing === 'environment' && !isAlreadyOptimalRearTrack(bestTrack) && navigator.mediaDevices.enumerateDevices) {
+    const bestSettings = bestTrack.getSettings ? bestTrack.getSettings() : {};
+    const currentId = bestSettings.deviceId || '';
+    await refreshRearLensList(currentId);
+
+    if (facing === 'environment' && rearLenses.length > 1) {
       let bestScore = scoreCameraTrack(bestTrack, facing);
-      const bestSettings = bestTrack.getSettings ? bestTrack.getSettings() : {};
-      const currentId = bestSettings.deviceId || '';
+      const candidates = rearLenses
+        .filter((d) => d.deviceId !== currentId)
+        .filter((d) => !/ultra\s*-?\s*wide|0\.5x|\bmacro\b|\bdepth\b|\btele(?:photo)?\b|\bir\b/i.test(String(d.label || '')))
+        .slice(0, 3);
 
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const candidates = devices
-          .filter((d) => d && d.kind === 'videoinput' && d.deviceId && d.deviceId !== currentId)
-          .filter((d) => {
-            const lbl = String(d.label || '');
-            if (/\bfront\b|\bselfie\b|facing\s*front|\buser\b/i.test(lbl)) return false;
-            if (/ultra\s*-?\s*wide|0\.5x|\bmacro\b|\bdepth\b|\btele(?:photo)?\b|\bir\b/i.test(lbl)) return false;
-            return true;
-          })
-          .slice(0, 3);
-
-        for (let i = 0; i < candidates.length; i++) {
-          let testStream = null;
-          try {
-            testStream = await requestStreamByConstraint({ deviceId: { exact: candidates[i].deviceId } });
-            const testTrack = testStream.getVideoTracks()[0];
-            const sc = scoreCameraTrack(testTrack, facing);
-            if (sc > bestScore + 15) {
-              try {
-                bestStream.getTracks().forEach((t) => t.stop());
-              } catch (_) {}
-              bestStream = testStream;
-              bestTrack = testTrack;
-              bestScore = sc;
-              if (isAlreadyOptimalRearTrack(bestTrack)) break;
-            } else {
+      for (let i = 0; i < candidates.length; i++) {
+        let testStream = null;
+        try {
+          testStream = await requestStreamByConstraint({ deviceId: { exact: candidates[i].deviceId } });
+          const testTrack = testStream.getVideoTracks()[0];
+          const sc = scoreCameraTrack(testTrack, facing);
+          if (sc > bestScore + 10) {
+            try {
+              bestStream.getTracks().forEach((t) => t.stop());
+            } catch (_) {}
+            bestStream = testStream;
+            bestTrack = testTrack;
+            bestScore = sc;
+          } else {
+            testStream.getTracks().forEach((t) => t.stop());
+          }
+        } catch (_) {
+          if (testStream) {
+            try {
               testStream.getTracks().forEach((t) => t.stop());
-            }
-          } catch (_) {
-            if (testStream) {
-              try {
-                testStream.getTracks().forEach((t) => t.stop());
-              } catch (__) {}
-            }
+            } catch (__) {}
           }
         }
-      } catch (_) {}
+      }
     }
 
     try {
       const winSettings = bestTrack && bestTrack.getSettings ? bestTrack.getSettings() : {};
       if (winSettings && winSettings.deviceId) {
-        global.sessionStorage.setItem(cacheKey, winSettings.deviceId);
+        global.localStorage.setItem(cacheKey, winSettings.deviceId);
+        await refreshRearLensList(winSettings.deviceId);
       }
     } catch (_) {}
 
@@ -392,13 +423,13 @@
           }
         }
 
-        // 2. Lock Continuous Hardware Autofocus independently (CRITICAL for sharp close-up barcodes!)
+        // 2. Lock Continuous Hardware Autofocus + Center Focus Point independently
         if (track.applyConstraints && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
           try {
-            await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+            await track.applyConstraints({ advanced: [{ focusMode: 'continuous', pointsOfInterest: [{ x: 0.5, y: 0.5 }] }] });
           } catch (_) {
             try {
-              await track.applyConstraints({ focusMode: 'continuous' });
+              await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
             } catch (__) {}
           }
         }
@@ -422,9 +453,7 @@
 
       const settings = track.getSettings ? track.getSettings() : {};
       if (settings.width && settings.height) {
-        const hi = Math.max(settings.width, settings.height);
-        const lo = Math.min(settings.width, settings.height);
-        activeResolutionLabel = lo >= 1080 ? '1080P HD' : lo >= 720 ? '720P HD' : `${hi}P`;
+        activeResolutionLabel = `${settings.width}×${settings.height}`;
       }
     } catch (_) {}
 
@@ -824,16 +853,8 @@
 
       await video.play();
       const caps = await applyTrackEnhancements(activeTrack);
-
-      // Gentle auto-refocus refresh every 4.5s if user is aiming at a parcel and nothing scanned yet
+      // Keep continuous hardware autofocus stable (no periodic refocus hunting!)
       lastDecodePerfTs = Date.now();
-      focusPulseTimer = setInterval(() => {
-        if (!engineRunning || !activeTrack) return;
-        if (Date.now() - lastDecodePerfTs > 4500) {
-          triggerTapFocus(null);
-          lastDecodePerfTs = Date.now();
-        }
-      }, 4500);
 
       // Multi-angle sweep ring: 90° (vertical/270°), +45° (diagonal), -45°/135° (diagonal), 0° (thermal contrast boost)
       const ANGLE_RING = [
@@ -955,6 +976,7 @@
     getCameraFacing,
     setCameraFacing,
     getCapabilities,
+    cycleRearLens,
     toggleTorch,
     cycleZoom,
     start,

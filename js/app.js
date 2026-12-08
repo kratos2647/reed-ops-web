@@ -1605,6 +1605,12 @@
     $('btn-return-zoom').textContent = `${c.currentZoom || 1}x`;
     const mode = App.Scanner.getScanMode ? App.Scanner.getScanMode() : 'barcode';
     const facing = App.Scanner.getCameraFacing ? App.Scanner.getCameraFacing() : 'environment';
+    const lensBtn = $('btn-return-lens');
+    if (lensBtn) {
+      const showLens = running && facing === 'environment' && c.rearLensCount > 1;
+      lensBtn.style.display = showLens ? 'inline-flex' : 'none';
+      if (showLens) lensBtn.textContent = `Lens ${(c.rearLensIndex || 0) + 1}/${c.rearLensCount}`;
+    }
     const modeLbl = mode === 'qr' ? 'QR' : '1D';
     const facingLbl = facing === 'user' ? 'Cam: Front' : 'Cam: Back';
     if ($('btn-return-scan-mode')) $('btn-return-scan-mode').textContent = modeLbl;
@@ -1612,9 +1618,7 @@
     if ($('btn-return-cam-facing')) $('btn-return-cam-facing').textContent = facingLbl;
     if ($('btn-gate-cam-facing')) $('btn-gate-cam-facing').textContent = facingLbl;
     $('scanner-engine-lbl').textContent = running
-      ? c.nativeAccelerated
-        ? `FAST-${modeLbl} • 25 FPS`
-        : `LIVE ${modeLbl} • 720P 25 FPS`
+      ? `${c.resolution || 'HD'} • ${modeLbl} FRAME`
       : `READY • ${modeLbl} OPTICAL`;
   }
 
@@ -2812,6 +2816,13 @@
         updateReturnCamUI(false);
       }
     });
+    if ($('btn-return-lens')) {
+      $('btn-return-lens').addEventListener('click', async () => {
+        if (App.Scanner.cycleRearLens && App.Scanner.cycleRearLens() && App.Scanner.isActive('return-camera-reader')) {
+          await startReturnCam();
+        }
+      });
+    }
     $('btn-stop-return-cam').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); stopReturnCam(false); });
     if ($('btn-live-cam-back')) $('btn-live-cam-back').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); stopReturnCam(false); });
     if ($('btn-live-cam-done')) $('btn-live-cam-done').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); stopReturnCam(false); });

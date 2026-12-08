@@ -2,7 +2,7 @@
  * REED Operations Portal (Prototype) — Service Worker
  * Strict Network-First strategy + Zero-Cache bypass for Supabase & Courier APIs.
  */
-const CACHE_NAME = 'reed-ops-prototype-v74';
+const CACHE_NAME = 'reed-ops-prototype-v75';
 const APP_SHELL = [
   './',
   './index.html',

@@ -1,6 +1,6 @@
 /**
  * js/audio.js
- * Warehouse scanner audio feedback synthesizer using Web Audio API.
+ * Crisp POS / Honeywell-Style Warehouse Scanner Audio Feedback (Web Audio API).
  * Zero external sound files needed; works 100% offline.
  */
 (function (global) {
@@ -21,60 +21,66 @@
         audioCtx.resume();
       }
       return audioCtx;
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
 
-  function playTone(freq, durationSec, type, startDelaySec, gainValue) {
+  function playFilteredTone(freq, durationSec, type, startDelaySec, gainValue, cutoffHz) {
     const ctx = ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime + (startDelaySec || 0);
     const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
+
     osc.type = type || 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(gainValue || 0.28, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoffHz || 6000, now);
 
-    osc.connect(gain);
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(gainValue || 0.22, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + durationSec + 0.02);
+    osc.stop(now + durationSec + 0.015);
   }
 
-  // Crisp ascending scanner success beep
+  // Crisp POS / Zebra laser-scanner single crystal ping (clean, sharp, zero harshness)
   function playSuccess() {
-    playTone(980, 0.11, 'sine', 0, 0.3);
-    playTone(1480, 0.16, 'sine', 0.1, 0.32);
+    playFilteredTone(2450, 0.072, 'sine', 0, 0.24, 7000);
+    playFilteredTone(3675, 0.055, 'sine', 0.004, 0.07, 8000);
     if (navigator.vibrate) {
-      try { navigator.vibrate(70); } catch (_) {}
+      try { navigator.vibrate(45); } catch (_) {}
     }
   }
 
-  // Harsh double buzz for duplicate scans
+  // Smooth, unmistakable low double-bonk for duplicates / wrong mode (no harsh sawtooth)
   function playDuplicateBuzz() {
-    playTone(170, 0.2, 'sawtooth', 0, 0.34);
-    playTone(145, 0.28, 'sawtooth', 0.24, 0.36);
+    playFilteredTone(310, 0.11, 'triangle', 0, 0.28, 950);
+    playFilteredTone(215, 0.16, 'triangle', 0.13, 0.30, 850);
     if (navigator.vibrate) {
-      try { navigator.vibrate([120, 60, 180]); } catch (_) {}
+      try { navigator.vibrate([90, 50, 130]); } catch (_) {}
     }
   }
 
-  // Attention chime for unknown parcel
+  // Soft two-step sonar chime for unknown / attention alerts
   function playUnknownChime() {
-    playTone(620, 0.14, 'triangle', 0, 0.3);
-    playTone(460, 0.22, 'triangle', 0.16, 0.3);
+    playFilteredTone(780, 0.09, 'sine', 0, 0.20, 3200);
+    playFilteredTone(520, 0.14, 'sine', 0.11, 0.22, 2600);
     if (navigator.vibrate) {
-      try { navigator.vibrate([80, 50, 80]); } catch (_) {}
+      try { navigator.vibrate([60, 40, 60]); } catch (_) {}
     }
   }
 
-  // Light confirmation click for dispatch logging
+  // Tactile short confirmation click for dispatch logging
   function playDispatchTick() {
-    playTone(1120, 0.09, 'sine', 0, 0.2);
+    playFilteredTone(2150, 0.055, 'sine', 0, 0.18, 6500);
   }
 
   function setMuted(isMuted) {

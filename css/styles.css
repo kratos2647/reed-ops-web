@@ -1715,7 +1715,7 @@ button { cursor: pointer; }
   height: 100% !important;
   object-fit: cover !important;
   border-radius: 0 !important;
-  filter: contrast(1.04) brightness(1.01);
+  filter: none !important;
   transform: translateZ(0);
   backface-visibility: hidden;
 }
