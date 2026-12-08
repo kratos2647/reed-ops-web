@@ -13,14 +13,12 @@
   const App = (global.DispatchApp = global.DispatchApp || {});
 
   const VIEW_TITLES = {
-    dashboard: 'Home',
+    dashboard: 'Dashboard',
     overview: 'Orders',
-    upload: 'Import Sheet',
+    upload: 'Upload Sheet',
     returns: 'Scanner',
-    alerts: 'Stuck Orders',
-    claims: 'Return Claims',
-    more: 'More & Alerts',
-    reports: 'Payouts & Reports',
+    alerts: 'Alerts',
+    reports: 'Reports',
     settings: 'Settings'
   };
 
@@ -48,10 +46,6 @@
     pendingCSVFormat: '',
     alertTab: 'critical10',
     alertCourier: 'All',
-    claimTab: 'all',
-    alertsReadCount: 0,
-    lockRole: 'host',
-    stlScope: 'All',
     activeDrawerCN: '',
     activeDrawerCourier: '',
     lastDupCN: '',
@@ -148,9 +142,6 @@
       overview: canIntake || canEdit || canReports,
       upload: canIntake,
       returns: canReturn,
-      alerts: canReports || canIntake || canEdit,
-      claims: canReports || canReturn || canEdit,
-      more: true,
       reports: canReports,
       settings: canSettings
     };
@@ -284,30 +275,20 @@
     const sumCod = (fn) => listForCod.reduce((acc, p) => (fn(p) ? acc + (Number(p.codAmount) || 0) : acc), 0);
     const fmtCod = (v) => `Rs. ${Math.round(v).toLocaleString()}`;
     const codTotal = sumCod((p) => p.status !== 'Cancelled');
-    const codBooked = sum.bookedCodAmount !== undefined ? sum.bookedCodAmount : sumCod((p) => p.status === 'Booked / Pickup');
-    const codTransit = sum.inTransitCodAmount !== undefined ? sum.inTransitCodAmount : sumCod((p) => p.status === 'In Transit');
-    const codDelivered = sum.deliveredCodAmount !== undefined ? sum.deliveredCodAmount : sumCod((p) => p.status === 'Delivered');
-    const codReturned = sum.returnedCodAmount !== undefined ? sum.returnedCodAmount : sumCod((p) => p.status === 'Returned & Verified');
-    const codRto = sum.rtoCodAmount !== undefined ? sum.rtoCodAmount : sumCod((p) => p.status === 'Return In Transit');
-
-    // Update Today's Live Activity Strip (always reflects true Today counts across all parcels)
-    const allSum = App.Aging.summarize(App.Storage.getParcels());
-    if ($('pulse-booked-today')) $('pulse-booked-today').textContent = (allSum.bookedToday || 0).toLocaleString();
-    if ($('pulse-dispatched-today')) $('pulse-dispatched-today').textContent = (allSum.dispatchedTodayByUs || 0).toLocaleString();
-    if ($('pulse-returned-today')) $('pulse-returned-today').textContent = (allSum.returnedToday || 0).toLocaleString();
-    if ($('pulse-delivered-today')) $('pulse-delivered-today').textContent = (allSum.deliveredToday || 0).toLocaleString();
-
-    // Keep Scanner Mode Queue Pill Live
-    updateScannerModeBanner(allSum);
+    const codBooked = sumCod((p) => p.status === 'Booked / Pickup');
+    const codTransit = sumCod((p) => p.status === 'In Transit');
+    const codDelivered = sumCod((p) => p.status === 'Delivered');
+    const codReturned = sumCod((p) => p.status === 'Returned & Verified');
+    const codRto = sumCod((p) => p.status === 'Return In Transit');
 
     if (ui.dashMode === 'dispatch_returns') {
-      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Pending to Scan';
+      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Pending (Load Sheet)';
       if ($('dkpi-card-1')) $('dkpi-card-1').setAttribute('data-jump-status', 'booked');
       $('dkpi-total').textContent = sum.booked.toLocaleString();
       $('dkpi-pill-total').textContent = sum.booked > 0 ? 'To Scan' : 'Clear';
       if ($('dkpi-cod-1')) $('dkpi-cod-1').textContent = fmtCod(codBooked);
 
-      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In Transit';
+      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'Dispatched (In Transit)';
       if ($('dkpi-card-2')) $('dkpi-card-2').setAttribute('data-jump-status', 'normal');
       $('dkpi-transit').textContent = activeCount.toLocaleString();
       $('dkpi-pill-transit').textContent = `${transitPct}%`;
@@ -319,25 +300,25 @@
       $('dkpi-pill-booked').textContent = `${returnPct}%`;
       if ($('dkpi-cod-3')) $('dkpi-cod-3').textContent = fmtCod(codReturned);
 
-      if ($('dkpi-lbl-4')) $('dkpi-lbl-4').textContent = 'Returning (RTO)';
+      if ($('dkpi-lbl-4')) $('dkpi-lbl-4').textContent = 'RTO / Return Transit';
       if ($('dkpi-card-4')) $('dkpi-card-4').setAttribute('data-jump-status', 'rto');
       $('dkpi-delivered').textContent = sum.rto.toLocaleString();
       $('dkpi-pill-delivered').textContent = `${rtoPct}%`;
       if ($('dkpi-cod-4')) $('dkpi-cod-4').textContent = fmtCod(codRto);
     } else {
-      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Total Orders';
+      if ($('dkpi-lbl-1')) $('dkpi-lbl-1').textContent = 'Total orders';
       if ($('dkpi-card-1')) $('dkpi-card-1').setAttribute('data-jump-status', 'all');
       $('dkpi-total').textContent = totalCount.toLocaleString();
       $('dkpi-pill-total').textContent = sum.returnedVerified > 0 ? `${sum.returnedVerified} ret` : 'Live';
       if ($('dkpi-cod-1')) $('dkpi-cod-1').textContent = fmtCod(codTotal);
 
-      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In Transit';
+      if ($('dkpi-lbl-2')) $('dkpi-lbl-2').textContent = 'In transit';
       if ($('dkpi-card-2')) $('dkpi-card-2').setAttribute('data-jump-status', 'normal');
       $('dkpi-transit').textContent = activeCount.toLocaleString();
       $('dkpi-pill-transit').textContent = `${transitPct}%`;
       if ($('dkpi-cod-2')) $('dkpi-cod-2').textContent = fmtCod(codTransit);
 
-      if ($('dkpi-lbl-3')) $('dkpi-lbl-3').textContent = 'Pending';
+      if ($('dkpi-lbl-3')) $('dkpi-lbl-3').textContent = 'Pending (Load)';
       if ($('dkpi-card-3')) $('dkpi-card-3').setAttribute('data-jump-status', 'booked');
       $('dkpi-booked').textContent = sum.booked.toLocaleString();
       $('dkpi-pill-booked').textContent = sum.booked > 0 ? 'Pending' : 'Clear';
@@ -350,29 +331,17 @@
       if ($('dkpi-cod-4')) $('dkpi-cod-4').textContent = fmtCod(codDelivered);
     }
 
-    // Stitch Precision Circular Donut Ring (r=48 -> C=301.59)
-    const RING_C = 301.59;
-    const delLen = totalCount > 0 ? (sum.delivered / totalCount) * RING_C : 0;
-    const trLen = totalCount > 0 ? (sum.inTransitNormal / totalCount) * RING_C : 0;
-    const ovLen = totalCount > 0 ? (overdueCount / totalCount) * RING_C : 0;
-    $('arc-active-pct').textContent = `${activePct}% Active`;
-    if ($('arc-center-pct')) $('arc-center-pct').textContent = `${activePct}%`;
+    // Live Semi-Circular Arc Gauge
+    const ARC_LEN = 276.46;
+    const primaryArc = totalCount > 0 ? ((activeCount + sum.booked) / totalCount) * ARC_LEN : 0;
+    const combinedArc = totalCount > 0 ? ((activeCount + sum.booked + sum.delivered) / totalCount) * ARC_LEN : 0;
+    $('arc-active-pct').textContent = `${activePct}%`;
     $('arc-total').textContent = totalCount.toLocaleString();
     $('arc-transit').textContent = sum.inTransitNormal.toLocaleString();
     $('arc-overdue').textContent = overdueCount.toLocaleString();
     $('arc-delivered').textContent = sum.delivered.toLocaleString();
-    if ($('arc-seg-delivered')) {
-      $('arc-seg-delivered').setAttribute('stroke-dasharray', `${delLen.toFixed(1)} ${RING_C.toFixed(1)}`);
-      $('arc-seg-delivered').setAttribute('stroke-dashoffset', '0');
-    }
-    if ($('arc-seg-transit')) {
-      $('arc-seg-transit').setAttribute('stroke-dasharray', `${trLen.toFixed(1)} ${RING_C.toFixed(1)}`);
-      $('arc-seg-transit').setAttribute('stroke-dashoffset', `${(-delLen).toFixed(1)}`);
-    }
-    if ($('arc-seg-rto')) {
-      $('arc-seg-rto').setAttribute('stroke-dasharray', `${ovLen.toFixed(1)} ${RING_C.toFixed(1)}`);
-      $('arc-seg-rto').setAttribute('stroke-dashoffset', `${(-(delLen + trLen)).toFixed(1)}`);
-    }
+    $('arc-seg-transit').setAttribute('stroke-dasharray', `${combinedArc.toFixed(1)} 280`);
+    $('arc-seg-delivered').setAttribute('stroke-dasharray', `${primaryArc.toFixed(1)} 280`);
 
     // Orders Dynamics Vertical Bar Chart (Every Pillar Clickable!)
     const chartBox = $('dash-bar-chart');
@@ -466,7 +435,7 @@
     if ($('kpi-pill-delivered')) $('kpi-pill-delivered').textContent = `${deliveredPct}%`;
 
     // Underline Tab Counts
-    $('utab-all').textContent = Math.max(0, sum.totalDispatched - (sum.cancelled || 0));
+    $('utab-all').textContent = sum.totalDispatched;
     $('utab-booked').textContent = sum.booked;
     $('utab-normal').textContent = sum.inTransitNormal;
     $('utab-warning5').textContent = sum.warning5;
@@ -474,7 +443,6 @@
     $('utab-rto').textContent = sum.rto;
     $('utab-delivered').textContent = sum.delivered;
     $('utab-returned').textContent = sum.returnedVerified;
-    if ($('utab-cancelled')) $('utab-cancelled').textContent = sum.cancelled || 0;
 
     // Update Our-End Scanned counts per courier in Reports
     if ($('our-scan-trax-cnt') || $('our-scan-lcs-cnt')) {
@@ -524,157 +492,7 @@
     renderReportsExtras(parcels);
     renderLedger(parcels);
     renderAlertsView(sum);
-    renderClaimsView(parcels);
-    renderMoreView(parcels, sum);
     renderApiAndSecurity();
-  }
-
-  function renderClaimsView(parcels) {
-    const allClaims = (parcels || []).filter((p) => {
-      const hasClaimStatus = p.claimStatus && p.claimStatus !== 'None';
-      const hasDamageReason = p.returnReason && p.returnReason !== 'Sealed / Intact Return' && p.returnReason !== 'Confirmed Return' && p.returnReason !== 'Confirmed (Delivered to Shipper)';
-      return hasClaimStatus || hasDamageReason;
-    });
-
-    let openCount = 0;
-    let claimedValue = 0;
-    let recoveredValue = 0;
-    allClaims.forEach((p) => {
-      const cod = Number(p.codAmount || 0);
-      const isSettled = /reimburs|settled|paid|closed/i.test(String(p.claimStatus || ''));
-      if (isSettled) recoveredValue += cod;
-      else openCount++;
-      claimedValue += cod;
-    });
-
-    if ($('nav-count-claims')) $('nav-count-claims').textContent = openCount;
-    if ($('claims-cnt-all')) $('claims-cnt-all').textContent = allClaims.length;
-    if ($('claims-kpi-open')) $('claims-kpi-open').textContent = openCount.toLocaleString();
-    if ($('claims-kpi-claimed')) $('claims-kpi-claimed').textContent = `Rs. ${claimedValue.toLocaleString()}`;
-    if ($('claims-kpi-recovered')) $('claims-kpi-recovered').textContent = `Rs. ${recoveredValue.toLocaleString()}`;
-
-    const container = $('claims-list-container');
-    if (!container) return;
-
-    const courierFilter = $('claims-filter-courier') ? $('claims-filter-courier').value : 'All';
-    const filtered = allClaims.filter((p) => {
-      if (courierFilter !== 'All' && p.courier !== courierFilter) return false;
-      const reason = String(p.returnReason || '').toLowerCase();
-      const status = String(p.claimStatus || 'Claim Pending').toLowerCase();
-      if (ui.claimTab === 'damaged') return /damag|crush|open|tamper|torn/.test(reason);
-      if (ui.claimTab === 'missing') return /missing|wrong|swap|empty|refus|fake/.test(reason);
-      if (ui.claimTab === 'settled') return /reimburs|settled|paid|closed/.test(status);
-      return true;
-    });
-
-    if (!filtered.length) {
-      container.innerHTML = `<div class="empty-state" style="padding:36px 16px;">No return claims match this filter. Select a damage/missing reason in Scanner to log a claim.</div>`;
-      return;
-    }
-
-    container.innerHTML = filtered
-      .map((p) => {
-        const st = p.claimStatus || 'Claim Pending';
-        const isSettled = /reimburs|settled|paid|closed/i.test(st);
-        const isReview = /review/i.test(st);
-        const stChip = isSettled ? 'chip-green' : isReview ? 'chip-amber' : 'chip-red';
-        const courierShort = String(p.courier || '').toLowerCase() === 'trax' ? 'TX' : 'LP';
-        const courierCls = courierShort === 'TX' ? 'chip-blue' : 'chip-amber';
-        const nextStatus = isSettled ? 'Claim Pending' : isReview ? 'Reimbursed' : 'In Review';
-        const nextLabel = isSettled ? 'Reopen' : isReview ? 'Mark Recovered' : 'Mark In Review';
-        const dt = (p.returnedAt || p.updatedAt || p.dispatchDate || '').slice(0, 10) || '—';
-        return `
-        <div class="claim-row">
-          <div class="claim-row-top">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="chip ${courierCls} mono" style="font-size:10.5px;">${esc(courierShort)}</span>
-              <button type="button" class="btn btn-sm mono" style="border:none !important; padding:0; font-weight:600; background:transparent;" data-claim-track="${esc(p.trackingNumber)}" data-claim-courier="${esc(p.courier)}">${esc(p.trackingNumber)}</button>
-            </div>
-            <span class="chip ${stChip}">${esc(st)}</span>
-          </div>
-          <div class="claim-row-mid">
-            <span style="font-size:13px; color:var(--text-primary); font-weight:500;">${esc(p.customerName || 'Customer')} &bull; ${esc(p.destinationCity || '—')}</span>
-            <strong class="mono" style="font-size:13px; color:${isSettled ? 'var(--green-text)' : 'var(--text-primary)'};">Rs. ${Number(p.codAmount || 0).toLocaleString()}</strong>
-          </div>
-          <div class="claim-row-bot">
-            <span style="font-size:12px; color:var(--text-muted);">${esc(p.returnReason || 'Return Claim')} &bull; ${esc(dt)}</span>
-            <div class="btn-group" style="gap:6px;">
-              <button type="button" class="btn btn-sm" data-claim-cycle="${esc(p.id)}" data-claim-next="${esc(nextStatus)}">${esc(nextLabel)}</button>
-            </div>
-          </div>
-        </div>`;
-      })
-      .join('');
-
-    container.querySelectorAll('[data-claim-track]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openTrackingDrawer(btn.getAttribute('data-claim-track'), btn.getAttribute('data-claim-courier'));
-      });
-    });
-    container.querySelectorAll('[data-claim-cycle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-claim-cycle');
-        const nextSt = btn.getAttribute('data-claim-next');
-        if (id && nextSt) {
-          App.Storage.updateParcel(id, { claimStatus: nextSt });
-          toast(`Claim updated to ${nextSt}.`);
-          renderAll();
-        }
-      });
-    });
-  }
-
-  function renderMoreView(parcels, sum) {
-    const staff = App.Security && App.Security.getCurrentStaff ? App.Security.getCurrentStaff() : null;
-    const secCfg = App.Security && App.Security.loadConfig ? App.Security.loadConfig() : {};
-    const opName = (staff && staff.name) || secCfg.operatorName || 'Operations Desk';
-    const opRole = staff ? `${staff.role.toUpperCase()} • Shift active` : secCfg.pinEnabled ? 'Host • PIN protected' : 'Operations Desk • Main Warehouse';
-    const initials = opName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((s) => s[0].toUpperCase())
-      .join('') || 'OP';
-
-    if ($('more-op-initials')) $('more-op-initials').textContent = initials;
-    if ($('more-op-name')) $('more-op-name').textContent = opName;
-    if ($('more-op-role')) $('more-op-role').textContent = opRole;
-
-    const openClaims = (parcels || []).filter((p) => p.claimStatus && p.claimStatus !== 'None' && !/reimburs|settled|paid|closed/i.test(p.claimStatus)).length;
-    if ($('more-badge-stuck')) $('more-badge-stuck').textContent = sum.totalActionNeeded;
-    if ($('more-badge-claims')) $('more-badge-claims').textContent = openClaims;
-
-    const alerts = [];
-    if (sum.critical10 > 0) {
-      alerts.push({ cls: 'danger', icon: '!', title: `${sum.critical10} Critical 10+ Day Stuck Orders`, sub: 'Require immediate courier escalation or complaint CSV.' });
-    }
-    if (sum.warning5 > 0) {
-      alerts.push({ cls: 'warn', icon: '5d', title: `${sum.warning5} Orders Overdue (5+ Days)`, sub: 'In-transit parcels needing customer or rider follow-up.' });
-    }
-    if (openClaims > 0) {
-      alerts.push({ cls: 'danger', icon: 'C', title: `${openClaims} Open Return Claim(s)`, sub: 'Damaged or missing item disputes awaiting courier reimbursement.' });
-    }
-    if (!alerts.length) {
-      alerts.push({ cls: 'success', icon: '✓', title: 'All Operations Clear', sub: 'No critical SLA breaches or unresolved alerts.' });
-    }
-
-    const unreadCount = Math.max(0, sum.totalActionNeeded - (ui.alertsReadCount || 0));
-    if ($('more-alerts-count')) $('more-alerts-count').textContent = `${unreadCount} new`;
-    const feed = $('more-alerts-feed');
-    if (feed) {
-      feed.innerHTML = alerts
-        .map(
-          (a) => `
-        <div class="more-alert-item">
-          <span class="more-alert-icon ${esc(a.cls)} mono">${esc(a.icon)}</span>
-          <div style="min-width:0; flex:1;">
-            <div style="font-size:13px; font-weight:600; color:var(--text-primary);">${esc(a.title)}</div>
-            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">${esc(a.sub)}</div>
-          </div>
-        </div>`
-        )
-        .join('');
-    }
   }
 
   function renderNotifications(sum) {
@@ -776,9 +594,7 @@
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (hasChq) return false;
       }
-      if (status === 'all' && !q && ev.tier === 'cancelled') return false;
       if (status === 'returned' && ev.tier !== 'returned') return false;
-      if (status === 'cancelled' && ev.tier !== 'cancelled') return false;
       if (q) {
         const hay = `${p.trackingNumber} ${p.orderId} ${p.itemDescription || ''} ${p.customerName} ${p.customerPhone} ${p.destinationCity || ''} ${p.courier} ${p.courierStatus || ''} ${p.chequeNo || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1028,49 +844,32 @@
 
   function renderSettlementsSection(parcels) {
     if (!$('settlement-tracker-panel') || !App.Storage.getSettlements) return;
-    const allSettlements = App.Storage.getSettlements();
-    const scope = ui.stlScope || 'All';
-    const matchScope = (courierStr) =>
-      scope === 'All' || String(courierStr || '').toLowerCase().includes(scope.toLowerCase());
-
-    const settlements = allSettlements.filter((s) => matchScope(s.courier));
+    const settlements = App.Storage.getSettlements();
     const fmt = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString();
 
-    // Strict Delivered-only parcel accounting so Delivered === Paid + Pending ALWAYS!
     let totalDelCod = 0;
     let totalDelCount = 0;
     let totalPaidParcelCod = 0;
     let totalUnpaidParcelCod = 0;
-    let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
     const delCodByCourier = {};
     const paidParcelCodByCourier = {};
     const unpaidParcelCodByCourier = {};
-
     (parcels || []).forEach((p) => {
-      if (p.status !== 'Delivered') return;
-      const c = String(p.courier || 'Other');
-      const isLcs = c.toLowerCase().includes('leopard');
-      const isTrax = c.toLowerCase().includes('trax');
-      const amt = Number(p.codAmount) || 0;
-      const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
-
-      // Always track overall courier unpaid/paid breakdown for subtitles
-      delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
-      if (hasChq) {
-        paidParcelCodByCourier[c] = (paidParcelCodByCourier[c] || 0) + amt;
-        if (isTrax) paidTrax++;
-        else if (isLcs) paidLcs++;
-      } else {
-        unpaidParcelCodByCourier[c] = (unpaidParcelCodByCourier[c] || 0) + amt;
-        if (isTrax) unpaidTrax++;
-        else if (isLcs) unpaidLcs++;
+      if (p.status === 'Delivered') {
+        const amt = Number(p.codAmount) || 0;
+        const c = String(p.courier || 'Other');
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        totalDelCod += amt;
+        totalDelCount++;
+        delCodByCourier[c] = (delCodByCourier[c] || 0) + amt;
+        if (hasChq) {
+          totalPaidParcelCod += amt;
+          paidParcelCodByCourier[c] = (paidParcelCodByCourier[c] || 0) + amt;
+        } else {
+          totalUnpaidParcelCod += amt;
+          unpaidParcelCodByCourier[c] = (unpaidParcelCodByCourier[c] || 0) + amt;
+        }
       }
-
-      if (!matchScope(c)) return;
-      totalDelCod += amt;
-      totalDelCount++;
-      if (hasChq) totalPaidParcelCod += amt;
-      else totalUnpaidParcelCod += amt;
     });
 
     let totalSettledGross = 0;
@@ -1081,97 +880,76 @@
     let totalRtoFee = 0;
     const settledGrossByCourier = {};
     const netReceivedByCourier = {};
-    allSettlements.forEach((s) => {
+    settlements.forEach((s) => {
       const c = String(s.courier || 'Other');
-      settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
-      netReceivedByCourier[c] = (netReceivedByCourier[c] || 0) + (Number(s.netReceived) || 0);
-      if (!matchScope(c)) return;
       totalSettledGross += Number(s.grossCod) || 0;
       totalNetReceived += Number(s.netReceived) || 0;
       totalDeductions += Number(s.totalDeduction) || 0;
       totalTax += Number(s.taxDeducted) || 0;
       totalShipping += Number(s.shippingFee) || 0;
       totalRtoFee += Number(s.rtoOtherDeduction) || 0;
+      settledGrossByCourier[c] = (settledGrossByCourier[c] || 0) + (Number(s.grossCod) || 0);
+      netReceivedByCourier[c] = (netReceivedByCourier[c] || 0) + (Number(s.netReceived) || 0);
     });
 
     const calcOwes = (c) => {
-      if ((paidParcelCodByCourier[c] || 0) > 0 || (unpaidParcelCodByCourier[c] || 0) < (delCodByCourier[c] || 0)) {
-        return unpaidParcelCodByCourier[c] || 0;
-      }
+      if ((paidParcelCodByCourier[c] || 0) > 0) return unpaidParcelCodByCourier[c] || 0;
       return Math.max(0, (delCodByCourier[c] || 0) - (settledGrossByCourier[c] || 0));
     };
     const traxOwes = calcOwes('Trax');
     const lcsOwes = calcOwes('Leopards');
-    const hasParcelTracking = totalPaidParcelCod > 0;
-    const totalOwes = hasParcelTracking
-      ? totalUnpaidParcelCod
-      : Math.max(0, totalDelCod - totalSettledGross);
-    const effectiveSettledGross = hasParcelTracking ? totalPaidParcelCod : Math.min(totalDelCod, totalSettledGross);
+    const totalOwes =
+      totalPaidParcelCod > 0
+        ? totalUnpaidParcelCod
+        : Math.max(0, totalDelCod - totalSettledGross);
+    const effectiveSettledGross = Math.max(totalSettledGross, totalPaidParcelCod);
     const dedPct = totalSettledGross > 0 ? ((totalDeductions / totalSettledGross) * 100).toFixed(1) : '0.0';
 
     if ($('stl-gross-delivered')) $('stl-gross-delivered').textContent = fmt(totalDelCod);
-    if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount.toLocaleString()} delivered parcels (${scope})`;
+    if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount} delivered parcels`;
     if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
-    if ($('stl-owes-breakdown')) {
-      $('stl-owes-breakdown').textContent =
-        scope === 'All'
-          ? `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`
-          : `${scope} unpaid delivered balance`;
-    }
+    if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
-    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Paid Gross: ${fmt(effectiveSettledGross)}`;
+    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(effectiveSettledGross)}`;
     if ($('stl-net-courier-sub')) {
-      $('stl-net-courier-sub').textContent =
-        scope === 'All'
-          ? `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`
-          : `${settlements.length} ${scope} payout batch(es)`;
+      $('stl-net-courier-sub').textContent = `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`;
     }
     if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
     if ($('stl-deduction-breakdown')) {
-      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)}`;
-    }
-    const settledPct = totalDelCod > 0 ? Math.min(100, ((effectiveSettledGross / totalDelCod) * 100)).toFixed(1) : '0.0';
-    if ($('stl-settled-pct-badge')) $('stl-settled-pct-badge').textContent = `${settledPct}% Settled`;
-    if ($('stl-recon-equation')) {
-      $('stl-recon-equation').textContent = `Paid: ${fmt(effectiveSettledGross)} · Pending: ${fmt(totalOwes)}`;
+      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
     }
     if ($('stl-cheque-parcel-summary')) {
+      let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
+      (parcels || []).forEach((p) => {
+        const isLcs = String(p.courier || '').toLowerCase().includes('leopard');
+        const isTrax = String(p.courier || '').toLowerCase().includes('trax');
+        const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
+        if (hasChq) {
+          if (isTrax) paidTrax++;
+          else if (isLcs) paidLcs++;
+        } else if (p.status === 'Delivered') {
+          if (isTrax) unpaidTrax++;
+          else if (isLcs) unpaidLcs++;
+        }
+      });
       const totalPaidP = paidTrax + paidLcs;
       const totalUnpaidP = unpaidTrax + unpaidLcs;
       $('stl-cheque-parcel-summary').textContent =
-        `Paid: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Pending: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
+        `Cheque Issued: ${totalPaidP} (Trax ${paidTrax} • Leopards ${paidLcs})  |  Unpaid Delivered: ${totalUnpaidP} (Trax ${unpaidTrax} • Leopards ${unpaidLcs})`;
     }
 
-    // Stitch Courier Paid vs Pending Progress Bars
-    const traxDel = delCodByCourier.Trax || 0;
-    const traxPaidVal = Math.max(0, traxDel - traxOwes);
-    const traxPct = traxDel > 0 ? Math.min(100, Math.round((traxPaidVal / traxDel) * 100)) : 0;
-    if ($('stl-trax-pct')) $('stl-trax-pct').textContent = `${traxPct}% paid`;
-    if ($('stl-bar-trax')) $('stl-bar-trax').style.width = `${traxPct}%`;
-    if ($('stl-trax-paid-lbl')) $('stl-trax-paid-lbl').textContent = `Paid: ${fmt(traxPaidVal)}`;
-    if ($('stl-trax-pend-lbl')) $('stl-trax-pend-lbl').textContent = `Pending: ${fmt(traxOwes)}`;
-
-    const lcsDel = delCodByCourier.Leopards || 0;
-    const lcsPaidVal = Math.max(0, lcsDel - lcsOwes);
-    const lcsPct = lcsDel > 0 ? Math.min(100, Math.round((lcsPaidVal / lcsDel) * 100)) : 0;
-    if ($('stl-lcs-pct')) $('stl-lcs-pct').textContent = `${lcsPct}% paid`;
-    if ($('stl-bar-lcs')) $('stl-bar-lcs').style.width = `${lcsPct}%`;
-    if ($('stl-lcs-paid-lbl')) $('stl-lcs-paid-lbl').textContent = `Paid: ${fmt(lcsPaidVal)}`;
-    if ($('stl-lcs-pend-lbl')) $('stl-lcs-pend-lbl').textContent = `Pending: ${fmt(lcsOwes)}`;
-
     const ppTbody = $('parcel-payouts-tbody');
-    const ppMob = $('parcel-payouts-mobile');
     if (ppTbody) {
       const stFilter = $('pp-filter-status') ? $('pp-filter-status').value : 'paid';
       const crFilter = $('pp-filter-courier') ? $('pp-filter-courier').value : 'All';
       const qFilter = ($('pp-filter-search') ? $('pp-filter-search').value : '').trim().toLowerCase();
 
       const filteredPP = (parcels || []).filter((p) => {
-        if (p.status !== 'Delivered') return false;
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (stFilter === 'paid' && !hasChq) return false;
-        if (stFilter === 'unpaid' && hasChq) return false;
-        if (crFilter !== 'All' && !String(p.courier || '').toLowerCase().includes(crFilter.toLowerCase())) return false;
+        if (stFilter === 'unpaid' && (p.status !== 'Delivered' || hasChq)) return false;
+        if (stFilter === 'all' && p.status !== 'Delivered' && !hasChq) return false;
+        if (crFilter !== 'All' && String(p.courier || '').toLowerCase() !== crFilter.toLowerCase()) return false;
         if (qFilter) {
           const hay = `${p.trackingNumber || ''} ${p.orderId || ''} ${p.customerName || ''} ${p.destinationCity || ''} ${p.chequeNo || ''} ${p.courier || ''}`.toLowerCase();
           if (!hay.includes(qFilter)) return false;
@@ -1184,11 +962,11 @@
         $('pp-count-badge').textContent = `${filteredPP.length} parcels • ${fmt(sumCod)}`;
       }
       if (!filteredPP.length) {
-        const emptyMsg = stFilter === 'paid'
-          ? 'No paid parcels in this filter yet. Click "Sync Payouts (API)" or import a Cheque CSV.'
-          : 'No unpaid delivered parcels in this filter — all clear!';
-        ppTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">${emptyMsg}</td></tr>`;
-        if (ppMob) ppMob.innerHTML = `<div class="empty-state" style="padding:20px;">${emptyMsg}</div>`;
+        ppTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">${
+          stFilter === 'paid'
+            ? 'Abhi koi paid parcel mark nahi hai. Desktop app par "Fetch Cheques (API)" chalayein ya Parcel-Level Cheque CSV import karein.'
+            : 'Is filter mein koi parcel nahi mila.'
+        }</td></tr>`;
       } else {
         const showRows = filteredPP.slice(0, 300);
         ppTbody.innerHTML =
@@ -1198,14 +976,14 @@
               const isProc = /process/i.test(String(p.paymentStatus || ''));
               const badge = hasChq
                 ? isProc
-                  ? `<span class="chip chip-amber">Processing</span>`
-                  : `<span class="chip chip-green">Paid</span>`
-                : `<span class="chip chip-yellow">Unpaid</span>`;
+                  ? `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e;">Processing</span>`
+                  : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:var(--green-bg); color:var(--green-text);">Paid</span>`
+                : `<span style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fff7ed; color:#c2410c;">Unpaid</span>`;
               const ord = p.orderId ? (String(p.orderId).startsWith('#') ? p.orderId : `#${p.orderId}`) : '';
               return `
                 <tr>
                   <td>
-                    <button type="button" class="cn-btn mono" data-action="track" data-cn="${esc(p.trackingNumber)}" data-courier="${esc(p.courier)}">${esc(p.trackingNumber)}</button>
+                    <div class="mono" style="font-weight:700; font-size:12px;">${esc(p.trackingNumber)}</div>
                     ${ord ? `<div style="font-size:11px; color:var(--text-muted);">${esc(ord)}</div>` : ''}
                   </td>
                   <td><strong>${esc(p.courier || '—')}</strong></td>
@@ -1222,45 +1000,8 @@
             })
             .join('') +
           (filteredPP.length > 300
-            ? `<tr><td colspan="8" style="text-align:center; padding:10px; font-size:11.5px; color:var(--text-muted);">Showing first 300 of ${filteredPP.length} parcels — use Search above to narrow down.</td></tr>`
+            ? `<tr><td colspan="8" style="text-align:center; padding:10px; font-size:11.5px; color:var(--text-muted);">Showing first 300 of ${filteredPP.length} parcels — use Search or Courier filter above to narrow down.</td></tr>`
             : '');
-
-        if (ppMob) {
-          ppMob.innerHTML = showRows
-            .slice(0, 120)
-            .map((p) => {
-              const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
-              const isProc = /process/i.test(String(p.paymentStatus || ''));
-              const badge = hasChq
-                ? isProc
-                  ? `<span class="chip chip-amber">Processing</span>`
-                  : `<span class="chip chip-green">Paid</span>`
-                : `<span class="chip chip-yellow">Unpaid</span>`;
-              const ord = p.orderId ? (String(p.orderId).startsWith('#') ? p.orderId : `#${p.orderId}`) : p.courier;
-              return `
-                <div class="mobile-row">
-                  <div class="mob-card-top">
-                    <div class="shipment-cell" style="min-width:0;">
-                      ${courierThumbHTML(p.courier)}
-                      <div style="min-width:0;">
-                        <button type="button" class="cn-btn mono" data-action="track" data-cn="${esc(p.trackingNumber)}" data-courier="${esc(p.courier)}">${esc(p.trackingNumber)}</button>
-                        <div style="font-size:11.5px; color:var(--text-muted);">${esc(ord)} &bull; ${esc(p.customerName || p.destinationCity || '')}</div>
-                      </div>
-                    </div>
-                    <div style="text-align:right; flex-shrink:0;">
-                      <div class="mono" style="font-weight:700; font-size:13.5px; color:var(--text-primary);">${fmt(p.codAmount)}</div>
-                      <div style="margin-top:3px;">${badge}</div>
-                    </div>
-                  </div>
-                  <div class="mob-card-bottom">
-                    <span class="mono" style="font-size:11px; color:var(--text-muted);">${p.chequeNo ? 'Chq: ' + esc(p.chequeNo) : 'Delivered ' + esc(p.dispatchDate || '')}</span>
-                    <button type="button" class="btn btn-sm" data-toggle-parcel-paid="${esc(p.id)}" data-currently-paid="${hasChq ? '1' : '0'}" style="height:28px; padding:0 10px; font-size:11px;">${hasChq ? 'Unmark' : 'Mark Paid'}</button>
-                  </div>
-                </div>
-              `;
-            })
-            .join('');
-        }
       }
     }
 
@@ -1412,88 +1153,31 @@
 
     const win = global.open('', '_blank', 'width=900,height=700');
     if (!win) return toast('Allow pop-ups to print slip.', 'warning');
-    const doc = win.document;
-    doc.title = title;
-    const styleEl = doc.createElement('style');
-    styleEl.textContent = [
-      'body { font-family: "IBM Plex Sans", Arial, sans-serif; padding: 24px; color: #18181B; }',
-      'h1 { margin: 0 0 4px; font-size: 20px; }',
-      '.meta { font-size: 12px; color: #52525B; margin-bottom: 16px; }',
-      'table { width: 100%; border-collapse: collapse; font-size: 12px; }',
-      'th, td { border: 1px solid #E4E4E7; padding: 6px 8px; text-align: left; }',
-      'th { background: #F4F4F5; }',
-      '.sigs { display: flex; justify-content: space-between; margin-top: 42px; font-size: 12px; }',
-      '.sig-box { width: 220px; border-top: 1px solid #18181B; padding-top: 6px; text-align: center; }'
-    ].join('\n');
-    doc.head.appendChild(styleEl);
-
-    const h1 = doc.createElement('h1');
-    h1.textContent = title;
-    doc.body.appendChild(h1);
-
-    const meta = doc.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = `Date: ${today} • Total Parcels: ${list.length} • Total COD: Rs. ${totalCod.toLocaleString()}`;
-    doc.body.appendChild(meta);
-
-    const tbl = doc.createElement('table');
-    const thead = doc.createElement('thead');
-    const htr = doc.createElement('tr');
-    ['#', 'Tracking CN', 'Order ID', 'Courier', 'Product', 'Customer', 'COD', type === 'returns' ? 'Condition / Claim' : 'City'].forEach((label) => {
-      const th = doc.createElement('th');
-      th.textContent = label;
-      htr.appendChild(th);
-    });
-    thead.appendChild(htr);
-    tbl.appendChild(thead);
-
-    const tbody = doc.createElement('tbody');
-    if (list.length) {
-      list.forEach((p, idx) => {
-        const tr = doc.createElement('tr');
-        const cells = [
-          String(idx + 1),
-          p.trackingNumber || '',
-          p.orderId || '—',
-          p.courier || '',
-          p.itemDescription || '—',
-          p.customerName || '—',
-          `Rs. ${Number(p.codAmount || 0).toLocaleString()}`,
-          type === 'returns' ? p.returnReason || 'Sealed / Intact' : p.destinationCity || '—'
-        ];
-        cells.forEach((val) => {
-          const td = doc.createElement('td');
-          td.textContent = val;
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
-      });
-    } else {
-      const tr = doc.createElement('tr');
-      const td = doc.createElement('td');
-      td.colSpan = 8;
-      td.style.textAlign = 'center';
-      td.style.padding = '18px';
-      td.textContent = `No ${type === 'returns' ? 'returns' : 'dispatches'} recorded today (${today}).`;
-      tr.appendChild(td);
-      tbody.appendChild(tr);
-    }
-    tbl.appendChild(tbody);
-    doc.body.appendChild(tbl);
-
-    const sigs = doc.createElement('div');
-    sigs.className = 'sigs';
-    ['Warehouse Staff Signature', 'Courier Rider Name & Signature', 'Date & Stamp'].forEach((lbl) => {
-      const box = doc.createElement('div');
-      box.className = 'sig-box';
-      box.textContent = lbl;
-      sigs.appendChild(box);
-    });
-    doc.body.appendChild(sigs);
-
-    setTimeout(() => {
-      try { win.focus(); win.print(); } catch (_) {}
-    }, 150);
+    win.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 24px; color: #1c1917; }
+        h1 { margin: 0 0 4px; font-size: 20px; }
+        .meta { font-size: 12px; color: #57534e; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #d6d3d1; padding: 6px 8px; text-align: left; }
+        th { background: #f5f5f4; }
+        .sigs { display: flex; justify-content: space-between; margin-top: 42px; font-size: 12px; }
+        .sig-box { width: 220px; border-top: 1px solid #1c1917; padding-top: 6px; text-align: center; }
+      </style></head><body>
+      <h1>${title}</h1>
+      <div class="meta">Date: <strong>${today}</strong> • Total Parcels: <strong>${list.length}</strong> • Total COD: <strong>Rs. ${totalCod.toLocaleString()}</strong></div>
+      <table>
+        <thead><tr><th>#</th><th>Tracking CN</th><th>Order ID</th><th>Courier</th><th>Product</th><th>Customer</th><th>COD</th><th>${type === 'returns' ? 'Condition / Claim' : 'City'}</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="sigs">
+        <div class="sig-box">Warehouse Staff Signature</div>
+        <div class="sig-box">Courier Rider Name &amp; Signature</div>
+        <div class="sig-box">Date &amp; Stamp</div>
+      </div>
+      <script>window.onload = function(){ window.print(); };</script>
+      </body></html>`);
+    win.document.close();
   }
 
   // =========================================================================
@@ -1956,23 +1640,6 @@
     });
   }
 
-  function updateScannerModeBanner(sumObj) {
-    const banner = $('scanner-mode-banner');
-    if (!banner) return;
-    const s = sumObj || App.Aging.summarize(App.Storage.getParcels());
-    const isDisp = ui.scannerMode === 'dispatch';
-    banner.className = `scanner-mode-banner ${isDisp ? 'mode-dispatch' : 'mode-return'}`;
-    if ($('scanner-mode-pill')) $('scanner-mode-pill').textContent = isDisp ? 'DISPATCH OUT' : 'RETURN IN';
-    if ($('scanner-mode-desc')) {
-      $('scanner-mode-desc').textContent = isDisp
-        ? 'Scanning Pending parcels out to courier'
-        : 'Scanning returned parcels back into warehouse';
-    }
-    if ($('scanner-mode-queue')) {
-      $('scanner-mode-queue').textContent = isDisp ? `${s.booked || 0} pending` : `${s.rto || 0} returning`;
-    }
-  }
-
   function switchScannerModeUI(targetMode) {
     ui.scannerMode = targetMode;
     document.querySelectorAll('#scanner-mode-tabs .mode-tab').forEach((btn) => {
@@ -1982,10 +1649,9 @@
     if (sub) {
       sub.textContent =
         targetMode === 'dispatch'
-          ? 'Scan Pending parcels out to courier (Dispatch Out)'
-          : 'Scan physical returned parcels back into warehouse (Return In)';
+          ? 'DISPATCH MODE — Scan Pending load-sheet parcels to move into Processing'
+          : 'RETURN MODE — Scan physical returned parcels to verify in warehouse';
     }
-    updateScannerModeBanner();
   }
 
   function undoSessionScan(cn, prevSnapshot) {
@@ -2382,53 +2048,21 @@
       ? [p.orderId, p.customerPhone, p.address || p.destinationCity].filter(Boolean).join(' • ')
       : 'External CN lookup';
 
-    // Show local contact buttons + Copy CN + sheet COD/Status pills immediately!
+    // Show local contact buttons + sheet COD/Status pills immediately!
     const localDigits = String((p && p.customerPhone) || '').replace(/[^\d]/g, '');
-    const copyBtnHTML = `<button type="button" class="btn btn-sm" id="btn-drawer-copy-cn">Copy CN</button>`;
     if (localDigits) {
       const wa = localDigits.startsWith('0') ? '92' + localDigits.slice(1) : localDigits;
       const waText = encodeURIComponent(
-        `Assalam-o-Alaikum ${(p && p.customerName) || ''}, aapka order ${(p && p.orderId) || ''}${p && p.itemDescription ? ' (' + p.itemDescription + ')' : ''} via ${courier} (CN: ${cn}${p && p.codAmount ? ', COD Rs. ' + Number(p.codAmount).toLocaleString() : ''}) delivery ke liye mojood hai. Kindly rider ki call receive kar lein. Shukriya!`
+        `Assalam o Alaikum ${(p && p.customerName) || ''}, aapka REED order ${(p && p.orderId) || ''}${p && p.itemDescription ? ' (' + p.itemDescription + ')' : ''} via ${courier} (CN: ${cn}) ke baray mein follow-up hai. Shukriya!`
       );
       $('drawer-contact-btns').innerHTML = `
         <a href="tel:${esc(localDigits)}" class="btn btn-sm">Call</a>
         <a href="https://wa.me/${esc(wa)}?text=${waText}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">WhatsApp</a>
-        ${copyBtnHTML}
       `;
     } else {
-      $('drawer-contact-btns').innerHTML = copyBtnHTML;
-    }
-    if ($('btn-drawer-copy-cn')) {
-      $('btn-drawer-copy-cn').addEventListener('click', () => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(cn).then(() => toast(`Copied CN: ${cn}`)).catch(() => {});
-        }
-      });
+      $('drawer-contact-btns').innerHTML = '';
     }
 
-    // Populate Stitch COD & Payout Summary Card in Order Details Drawer
-    const codCard = $('drawer-cod-card');
-    if (codCard && p) {
-      const codVal = Number(p.codAmount || 0);
-      const feeVal = Number(p.shippingFee || 0) + Number(p.taxAmount || 0);
-      const netVal = p.netPayable !== undefined && p.netPayable !== null && Number(p.netPayable) > 0
-        ? Number(p.netPayable)
-        : Math.max(0, codVal - feeVal);
-      const isPaid = Boolean(p.chequeNo || p.chequeNumber) || /paid|settled/i.test(String(p.paymentStatus || ''));
-      codCard.style.display = 'block';
-      if ($('drawer-cod-amount')) $('drawer-cod-amount').textContent = `Rs. ${codVal.toLocaleString()}`;
-      if ($('drawer-cod-fee')) $('drawer-cod-fee').textContent = `Fee: Rs. ${feeVal.toLocaleString()}`;
-      if ($('drawer-cod-net')) $('drawer-cod-net').textContent = `Net: Rs. ${netVal.toLocaleString()}`;
-      const payBadge = $('drawer-cod-pay-badge');
-      if (payBadge) {
-        payBadge.textContent = isPaid ? (p.chequeNo || p.chequeNumber ? `Paid • ${p.chequeNo || p.chequeNumber}` : 'Paid') : 'Unpaid';
-        payBadge.className = `chip ${isPaid ? 'chip-green' : 'chip-amber'}`;
-      }
-    } else if (codCard) {
-      codCard.style.display = 'none';
-    }
-
-    const finStrip = $('drawer-fin-strip');
     const initPills = [];
     if (p && p.itemDescription) initPills.push(`<span class="chip chip-green">${esc(p.itemDescription)}</span>`);
     if (p && p.codAmount) initPills.push(`<span class="chip chip-blue">COD Rs. ${Number(p.codAmount).toLocaleString()}</span>`);
@@ -2437,27 +2071,14 @@
       const isClaim = p.claimStatus && p.claimStatus !== 'None';
       initPills.push(`<span class="chip ${isClaim ? 'chip-red' : 'chip-purple'}">${esc(p.returnReason)}${isClaim ? ' • ' + esc(p.claimStatus) : ''}</span>`);
     }
-    const validPhoto = p && p.returnPhoto && App.Security && App.Security.isValidImageDataUrl(p.returnPhoto) ? p.returnPhoto.trim() : '';
-    if (initPills.length || validPhoto) {
-      finStrip.style.display = 'flex';
-      finStrip.innerHTML = initPills.join('');
-      if (validPhoto) {
-        // Safe DOM creation for claim proof photo (prevents Stored XSS - Lock 7)
-        const link = document.createElement('a');
-        link.href = validPhoto;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.style.cssText = 'display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:var(--blue-text);';
-        const img = document.createElement('img');
-        img.src = validPhoto;
-        img.alt = 'Claim Proof';
-        img.style.cssText = 'width:26px; height:26px; border-radius:6px; object-fit:cover; border:1px solid var(--border-subtle);';
-        link.appendChild(img);
-        link.appendChild(document.createTextNode(' View Claim Photo'));
-        finStrip.appendChild(link);
-      }
+    if (p && p.returnPhoto) {
+      initPills.push(`<a href="${p.returnPhoto}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:var(--blue-text);"><img src="${p.returnPhoto}" alt="Claim Proof" style="width:26px; height:26px; border-radius:6px; object-fit:cover; border:1px solid var(--border-subtle);" /> View Claim Photo</a>`);
+    }
+    if (initPills.length) {
+      $('drawer-fin-strip').style.display = 'flex';
+      $('drawer-fin-strip').innerHTML = initPills.join('');
     } else {
-      finStrip.style.display = 'none';
+      $('drawer-fin-strip').style.display = 'none';
     }
 
     $('drawer-error-banner').style.display = 'none';
@@ -2545,32 +2166,13 @@
       }
     }
 
-    let orderRes = null;
-    if (App.TrackingAPI && App.TrackingAPI.syncNewOrdersFromAPI) {
-      try {
-        orderRes = await App.TrackingAPI.syncNewOrdersFromAPI({ days: 14 });
-      } catch (_) {}
-    }
-
     const res = await App.TrackingAPI.syncAllInTransit();
-    if (App.CloudSync) {
-      try {
-        const sc2 = App.CloudSync.loadConfig();
-        if (sc2.enabled && sc2.endpointUrl && ((orderRes && (orderRes.added > 0 || orderRes.updated > 0)) || res.synced > 0)) {
-          await App.CloudSync.syncWithCloud('post_api_sync');
-        }
-      } catch (_) {}
-    }
     ui.isSyncing = false;
     $('topbar-sync-icon').classList.remove('spin');
     renderAll();
 
-    const newNote = orderRes && orderRes.added > 0 ? ` • +${orderRes.added} new` : '';
-    const canNote = res.autoCancelled > 0 ? ` • ${res.autoCancelled} cancelled` : '';
-    if (res.corsError) toast('Launch REEDOPS-Claude.exe for zero-CORS live sync!', 'error');
-    else if (res.synced > 0 || (orderRes && (orderRes.added > 0 || orderRes.updated > 0))) {
-      toast(`API Synced ${res.synced}/${res.total} active${newNote}${canNote}${cloudMsg ? ' • ' + cloudMsg : ''}`, 'success');
-    }
+    if (res.corsError) toast('Launch MM-VIRSA-Ops.exe for zero-CORS live sync!', 'error');
+    else if (res.synced > 0) toast(`Live Synced ${res.synced}/${res.total} shipments${cloudMsg ? ' • ' + cloudMsg : ''}`, 'success');
     else if (cloudMsg) toast(cloudMsg, cloudMsg.includes('error') ? 'error' : 'success');
     else if (res.total === 0) toast('Synced cleanly.', 'success');
     else if (res.skippedNoKey > 0) {
@@ -2655,13 +2257,6 @@
           if (sc.enabled && sc.endpointUrl) await App.CloudSync.syncWithCloud('refresh');
         }
         App.Storage.load();
-        if (App.TrackingAPI) {
-          const apiCfg = App.TrackingAPI.loadConfig();
-          if (App.TrackingAPI.hasLiveCredentials('Leopards', apiCfg) || App.TrackingAPI.hasLiveCredentials('Trax', apiCfg)) {
-            if (App.TrackingAPI.syncNewOrdersFromAPI) await App.TrackingAPI.syncNewOrdersFromAPI({ days: 14 });
-            if (App.TrackingAPI.syncAllInTransit) await App.TrackingAPI.syncAllInTransit(null, { silent: true });
-          }
-        }
         renderAll();
       } catch (_) {}
 
@@ -3125,47 +2720,18 @@
       $('scanner-mode-tabs').addEventListener('click', (e) => {
         const b = e.target.closest('[data-scanner-mode]');
         if (!b) return;
-        const mode = b.getAttribute('data-scanner-mode');
-        switchScannerModeUI(mode);
-        setScanFeedbackActions([]);
+        ui.scannerMode = b.getAttribute('data-scanner-mode');
+        $('scanner-mode-tabs').querySelectorAll('[data-scanner-mode]').forEach((x) => x.classList.toggle('active', x === b));
         const fbCard = $('scan-feedback-card');
         fbCard.className = 'scan-feedback-card';
-        if (mode === 'dispatch') {
-          $('scan-fb-title').textContent = 'Ready for Dispatch Out';
-          $('scan-fb-sub').textContent = 'Scan Pending parcels with camera or USB gun to mark Dispatched';
+        if (ui.scannerMode === 'dispatch') {
+          $('scan-fb-title').textContent = 'Dispatch Scan (Load Sheet → Processing)';
+          $('scan-fb-sub').textContent = 'Scan Pending load-sheet parcels to move them into Processing';
         } else {
-          $('scan-fb-title').textContent = 'Ready for Return In';
-          $('scan-fb-sub').textContent = 'Scan returned parcels with camera or USB gun to verify in warehouse';
+          $('scan-fb-title').textContent = 'Ready to scan returns';
+          $('scan-fb-sub').textContent = 'Start camera or use USB barcode gun';
         }
         $('inp-return-scan').focus();
-      });
-    }
-
-    // Today's Live Pulse Strip Quick Actions
-    if ($('today-pulse-strip')) {
-      $('today-pulse-strip').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-pulse-action]');
-        if (!b) return;
-        const act = b.getAttribute('data-pulse-action');
-        const today = App.Aging.getTodayISO();
-        if (act === 'scanned_in_today') {
-          ui.dateFrom = '';
-          ui.dateTo = '';
-          switchView('overview');
-          setStatusTab('returned');
-        } else if (act === 'delivered_today') {
-          ui.dateFrom = '';
-          ui.dateTo = '';
-          switchView('overview');
-          setStatusTab('delivered');
-        } else {
-          ui.dateFrom = today;
-          ui.dateTo = today;
-          if ($('filter-date-from')) $('filter-date-from').value = today;
-          if ($('filter-date-to')) $('filter-date-to').value = today;
-          switchView('overview');
-          setStatusTab(act === 'scanned_out_today' ? 'normal' : 'all');
-        }
       });
     }
 
@@ -3280,19 +2846,8 @@
       $('inp-return-photo').addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
-        if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type || '')) {
-          e.target.value = '';
-          return toast('Only JPEG, PNG, or WebP images are allowed.', 'error');
-        }
-        if (file.size > 5 * 1024 * 1024) {
-          e.target.value = '';
-          return toast('Photo exceeds 5 MB limit.', 'error');
-        }
         try {
           const dataUrl = await compressImageToDataURL(file, 640, 0.72);
-          if (App.Security && !App.Security.isValidImageDataUrl(dataUrl)) {
-            return toast('Invalid image data.', 'error');
-          }
           ui.pendingReturnPhoto = dataUrl;
           if ($('return-photo-preview')) {
             $('return-photo-preview').src = dataUrl;
@@ -3497,7 +3052,6 @@
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        if (file.size > 10 * 1024 * 1024) return toast('Cheque CSV exceeds 10 MB limit.', 'error');
         try {
           const text = await file.text();
           const fallback = $('stl-courier') ? $('stl-courier').value : '';
@@ -3533,37 +3087,25 @@
     if ($('pp-filter-search')) {
       $('pp-filter-search').addEventListener('input', () => renderSettlementsSection(App.Storage.getParcels()));
     }
-    if ($('stl-courier-scope-tabs')) {
-      $('stl-courier-scope-tabs').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-stl-scope]');
-        if (!b) return;
-        ui.stlScope = b.getAttribute('data-stl-scope') || 'All';
-        $('stl-courier-scope-tabs').querySelectorAll('[data-stl-scope]').forEach((x) => x.classList.toggle('active', x === b));
-        if ($('pp-filter-courier')) $('pp-filter-courier').value = ui.stlScope;
-        renderSettlementsSection(App.Storage.getParcels());
+    if ($('parcel-payouts-tbody')) {
+      $('parcel-payouts-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-parcel-paid]');
+        if (!btn || !App.Storage.setParcelPaymentStatus) return;
+        const pid = btn.getAttribute('data-toggle-parcel-paid');
+        const wasPaid = btn.getAttribute('data-currently-paid') === '1';
+        App.Storage.setParcelPaymentStatus(pid, !wasPaid);
+        renderAll();
+        toast(wasPaid ? 'Parcel marked Unpaid.' : 'Parcel marked Paid!', wasPaid ? 'info' : 'success');
       });
     }
-    ['parcel-payouts-tbody', 'parcel-payouts-mobile'].forEach((boxId) => {
-      if ($(boxId)) {
-        $(boxId).addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-toggle-parcel-paid]');
-          if (!btn || !App.Storage.setParcelPaymentStatus) return;
-          const pid = btn.getAttribute('data-toggle-parcel-paid');
-          const wasPaid = btn.getAttribute('data-currently-paid') === '1';
-          App.Storage.setParcelPaymentStatus(pid, !wasPaid);
-          renderAll();
-          toast(wasPaid ? 'Parcel marked Unpaid.' : 'Parcel marked Paid!', wasPaid ? 'info' : 'success');
-        });
-      }
-    });
     const openChequeOrdersView = (tabKey) => {
       if ($('filter-search')) $('filter-search').value = '';
-      if ($('filter-courier')) $('filter-courier').value = ui.stlScope || 'All';
+      if ($('filter-courier')) $('filter-courier').value = 'All';
       if ($('filter-date-from')) $('filter-date-from').value = '';
       if ($('filter-date-to')) $('filter-date-to').value = '';
       ui.dateFrom = '';
       ui.dateTo = '';
-      switchView('overview');
+      setActiveNav('overview');
       setStatusTab(tabKey);
     };
     if ($('btn-view-cheque-paid')) {
@@ -3676,7 +3218,6 @@
     $('json-restore-input').addEventListener('change', () => {
       const f = $('json-restore-input').files[0];
       if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { $('json-restore-input').value = ''; return toast('Backup file exceeds 10 MB limit.', 'error'); }
       const rd = new FileReader();
       rd.onload = () => {
         try {
@@ -3692,7 +3233,6 @@
     $('enc-restore-input').addEventListener('change', () => {
       const f = $('enc-restore-input').files[0];
       if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { $('enc-restore-input').value = ''; return toast('Encrypted backup exceeds 10 MB limit.', 'error'); }
       const rd = new FileReader();
       rd.onload = async () => {
         const pass = global.prompt('Enter decryption password:');
@@ -4105,21 +3645,37 @@
     });
   }
 
-  let lockForcePinMode = true;
-  function configureLockOverlay() {
-    // Strictly PIN-Only Unlock Screen (Desktop Keyboard PIN / Mobile Touch Keypad)
-    lockForcePinMode = true;
-    if ($('lock-staff-fields')) $('lock-staff-fields').style.display = 'none';
-    if ($('lock-pin-fields')) $('lock-pin-fields').style.display = 'block';
-    if ($('inp-lock-pin')) $('inp-lock-pin').required = true;
-    if ($('inp-login-id')) $('inp-login-id').required = false;
-    if ($('inp-login-pass')) $('inp-login-pass').required = false;
-    if ($('lock-title')) $('lock-title').textContent = 'Enter Access PIN';
-    if ($('lock-subtitle')) $('lock-subtitle').textContent = 'Enter your 4–8 digit PIN to unlock REEDOPS.';
-    if ($('btn-lock-submit')) $('btn-lock-submit').textContent = 'Unlock';
-    if ($('lock-default-hint')) $('lock-default-hint').style.display = 'none';
-    if ($('btn-toggle-auth-mode')) $('btn-toggle-auth-mode').style.display = 'none';
-    if ($('lock-error-msg')) $('lock-error-msg').textContent = '';
+  let lockForcePinMode = false;
+  function configureLockOverlay(preferPin) {
+    const staffCount = App.Security.getStaffList ? App.Security.getStaffList().length : 0;
+    const pinOn = App.Security.loadConfig().pinEnabled;
+    // Always default to Host PIN first (with Staff Login button below) whenever PIN is enabled
+    const defaultToPin = preferPin === true || (pinOn && preferPin !== false);
+    const useStaff = staffCount > 0 && !(defaultToPin && pinOn);
+    lockForcePinMode = !useStaff;
+
+    if ($('lock-staff-fields')) $('lock-staff-fields').style.display = useStaff ? 'flex' : 'none';
+    if ($('lock-pin-fields')) $('lock-pin-fields').style.display = useStaff ? 'none' : 'block';
+    if ($('inp-lock-pin')) $('inp-lock-pin').required = !useStaff;
+    if ($('inp-login-id')) $('inp-login-id').required = useStaff;
+    if ($('inp-login-pass')) $('inp-login-pass').required = useStaff;
+    if ($('lock-title')) $('lock-title').textContent = useStaff ? 'REED Staff Login' : 'REED Host Unlock';
+    if ($('lock-subtitle')) {
+      $('lock-subtitle').textContent = useStaff
+        ? 'Enter your Employee Staff ID & Password.'
+        : 'Enter your Host Security PIN to unlock.';
+    }
+    if ($('btn-lock-submit')) $('btn-lock-submit').textContent = useStaff ? 'Sign In' : 'Unlock';
+    if ($('lock-default-hint')) {
+      const list = App.Security.getStaffList ? App.Security.getStaffList() : [];
+      const showDefault = useStaff && list.length === 1 && list[0].isDefaultSeed;
+      $('lock-default-hint').style.display = showDefault ? 'block' : 'none';
+    }
+    if ($('btn-toggle-auth-mode')) {
+      $('btn-toggle-auth-mode').style.display = staffCount > 0 && pinOn ? 'inline-flex' : 'none';
+      $('btn-toggle-auth-mode').textContent = useStaff ? 'Use Host PIN instead' : 'Staff Login';
+    }
+    $('lock-error-msg').textContent = '';
   }
 
   async function init() {
@@ -4204,24 +3760,12 @@
           const hasKeys = App.TrackingAPI.hasLiveCredentials('Leopards', cfg) || App.TrackingAPI.hasLiveCredentials('Trax', cfg);
           if (!hasKeys) return;
           autoOrderSyncBusy = true;
-          App.TrackingAPI.syncNewOrdersFromAPI({ days: daysWindow || 14 })
-            .then(async (res) => {
-              let trackRes = null;
-              if (App.TrackingAPI.syncAllInTransit) {
-                try {
-                  trackRes = await App.TrackingAPI.syncAllInTransit(null, { minAgeMs: 2 * 60 * 1000, silent: true });
-                } catch (_) {}
-              }
-              const addedCnt = (res && res.added) || 0;
-              const updCnt = ((res && res.updated) || 0) + ((trackRes && trackRes.synced) || 0);
-              const canCnt = (trackRes && trackRes.autoCancelled) || 0;
-              if (addedCnt > 0 || updCnt > 0) {
+          App.TrackingAPI.syncNewOrdersFromAPI({ days: daysWindow || 3 })
+            .then((res) => {
+              if (res && res.ok && (res.added > 0 || res.updated > 0)) {
                 renderAll();
-                if (addedCnt > 0 || canCnt > 0) {
-                  const parts = [];
-                  if (addedCnt > 0) parts.push(`+${addedCnt} new`);
-                  if (canCnt > 0) parts.push(`${canCnt} cancelled`);
-                  toast(`Courier API synced (${parts.join(', ')})!`, 'success');
+                if (res.added > 0) {
+                  toast(`Auto-synced +${res.added} new order(s) from Courier API!`, 'success');
                 }
               }
             })
@@ -4233,154 +3777,23 @@
           autoOrderSyncBusy = false;
         }
       };
-      // First sync 2.5s after boot (last 14 days + all active status/cancellations!)
-      setTimeout(() => runContinuousOrderSync(14), 2500);
+      // First sync 3.5s after boot (last 7 days — restores any accidentally deleted recent orders too!)
+      setTimeout(() => runContinuousOrderSync(7), 3500);
       // Continuous timely sync every 3 minutes automatically
-      setInterval(() => runContinuousOrderSync(14), 3 * 60 * 1000);
+      setInterval(() => runContinuousOrderSync(3), 3 * 60 * 1000);
     }
-
-    // Stitch Return Claims filters & More Hub actions & Touch PIN Keypad bindings
-    document.querySelectorAll('#claims-filter-tabs [data-claim-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.claimTab = btn.getAttribute('data-claim-tab') || 'all';
-        document.querySelectorAll('#claims-filter-tabs [data-claim-tab]').forEach((b) => {
-          b.classList.toggle('active', b === btn);
-        });
-        renderClaimsView(App.Storage.getParcels());
-      });
-    });
-    if ($('claims-filter-courier')) {
-      $('claims-filter-courier').addEventListener('change', () => renderClaimsView(App.Storage.getParcels()));
-    }
-    if ($('btn-more-lock')) {
-      $('btn-more-lock').addEventListener('click', () => {
-        if (App.Security && App.Security.isAuthRequired && App.Security.isAuthRequired()) {
-          App.Security.lockNow();
-        } else {
-          switchView('settings');
-          toast('Enable Admin PIN or Staff Accounts in Settings to lock.', 'info');
-        }
-      });
-    }
-    if ($('btn-more-mark-read')) {
-      $('btn-more-mark-read').addEventListener('click', () => {
-        const sum = App.Aging.summarize(App.Storage.getParcels());
-        ui.alertsReadCount = sum.totalActionNeeded;
-        renderMoreView(App.Storage.getParcels(), sum);
-        toast('Alerts marked as read.');
-      });
-    }
-    if ($('btn-more-export-daily')) {
-      $('btn-more-export-daily').addEventListener('click', () => {
-        const today = App.Aging.getTodayISO();
-        const todays = App.Storage.getParcels().filter((p) =>
-          (p.dispatchDate && p.dispatchDate.startsWith(today)) ||
-          (p.returnedAt && p.returnedAt.startsWith(today)) ||
-          (p.deliveredAt && p.deliveredAt.startsWith(today))
-        );
-        const csv = App.CSV.generateDispatchCSV(todays.length ? todays : App.Storage.getParcels());
-        App.CSV.triggerDownload(`reedops_daily_summary_${today}.csv`, csv);
-        toast(`Exported Daily Summary (${todays.length || App.Storage.getParcels().length} parcels).`);
-      });
-    }
-
-    // Stitch Touch PIN Keypad + Role/Staff Pills
-    const syncPinDots = () => {
-      const inp = $('inp-lock-pin');
-      const len = inp ? String(inp.value || '').length : 0;
-      document.querySelectorAll('#lock-pin-dots .pin-dot').forEach((d, i) => {
-        d.classList.toggle('filled', i < len);
-      });
-    };
-    if ($('inp-lock-pin')) {
-      $('inp-lock-pin').addEventListener('input', syncPinDots);
-      $('inp-lock-pin').addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape') {
-          $('inp-lock-pin').value = '';
-          syncPinDots();
-        }
-      });
-    }
-    if ($('btn-toggle-pin-vis')) {
-      $('btn-toggle-pin-vis').addEventListener('click', () => {
-        const inp = $('inp-lock-pin');
-        if (!inp) return;
-        const isPwd = inp.type === 'password';
-        inp.type = isPwd ? 'text' : 'password';
-        $('btn-toggle-pin-vis').textContent = isPwd ? 'Hide' : 'Show';
-        inp.focus();
-      });
-    }
-    document.querySelectorAll('#lock-keypad [data-key]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const inp = $('inp-lock-pin');
-        if (!inp) return;
-        const k = btn.getAttribute('data-key');
-        if (k === 'clear') inp.value = '';
-        else if (k === 'back') inp.value = inp.value.slice(0, -1);
-        else if (inp.value.length < 8) inp.value += k;
-        syncPinDots();
-        if (inp.value.length === 4 && $('lock-pin-fields') && $('lock-pin-fields').style.display !== 'none') {
-          const form = $('lock-unlock-form');
-          if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
-        }
-      });
-    });
-    document.querySelectorAll('#lock-role-pills [data-lock-role]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const role = btn.getAttribute('data-lock-role') || 'host';
-        ui.lockRole = role;
-        document.querySelectorAll('#lock-role-pills [data-lock-role]').forEach((b) => b.classList.toggle('active', b === btn));
-        const staffPills = $('lock-staff-pills');
-        const staffFields = $('lock-staff-fields');
-        const pinFields = $('lock-pin-fields');
-        if (role === 'staff') {
-          if (staffFields) staffFields.style.display = 'flex';
-          if (pinFields) pinFields.style.display = 'none';
-          if (staffPills) {
-            const list = (App.Security && App.Security.getStaffList ? App.Security.getStaffList() : []).filter((u) => u.active !== false);
-            if (list.length) {
-              staffPills.style.display = 'flex';
-              staffPills.innerHTML = list.map((u) => `<button type="button" class="lock-staff-pill" data-pick-staff="${esc(u.id)}">${esc(u.name)}</button>`).join('');
-              staffPills.querySelectorAll('[data-pick-staff]').forEach((sb) => {
-                sb.addEventListener('click', () => {
-                  staffPills.querySelectorAll('.lock-staff-pill').forEach((x) => x.classList.toggle('active', x === sb));
-                  if ($('inp-login-id')) $('inp-login-id').value = sb.getAttribute('data-pick-staff');
-                  if ($('inp-login-pass')) $('inp-login-pass').focus();
-                });
-              });
-            } else {
-              staffPills.style.display = 'none';
-            }
-          }
-        } else {
-          if (staffPills) staffPills.style.display = 'none';
-          if (staffFields) staffFields.style.display = 'none';
-          if (pinFields) pinFields.style.display = 'block';
-        }
-      });
-    });
 
     if ('serviceWorker' in navigator && global.location && global.location.protocol === 'https:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    if (global.location && (global.location.hostname === '127.0.0.1' || global.location.hostname === 'localhost') && (global.location.port === '8787' || global.location.port === '8788')) {
-      const getTok = () => (App.Security && App.Security.getLocalApiToken ? App.Security.getLocalApiToken() : '');
-      const sendPing = () => {
-        const tok = getTok();
-        return fetch('/api/ping', {
-          method: 'GET',
-          cache: 'no-store',
-          headers: tok ? { 'X-Reed-Token': tok } : {}
-        }).catch(() => {});
-      };
+    if (global.location && (global.location.hostname === '127.0.0.1' || global.location.hostname === 'localhost') && global.location.port === '8787') {
+      const sendPing = () => fetch('/api/ping', { method: 'GET', cache: 'no-store' }).catch(() => {});
       sendPing();
       setInterval(sendPing, 3500);
       global.addEventListener('beforeunload', () => {
         if (navigator.sendBeacon) {
-          const tok = getTok();
-          try { navigator.sendBeacon(tok ? `/api/bye?token=${encodeURIComponent(tok)}` : '/api/bye'); } catch (_) {}
+          try { navigator.sendBeacon('/api/bye'); } catch (_) {}
         }
       });
     }

@@ -1,13 +1,14 @@
 /**
- * REEDOPS Claude — Service Worker (PWA + Android Offline Fallback)
+ * REED Operations Portal (Prototype) — Service Worker
  * Strict Network-First strategy + Zero-Cache bypass for Supabase & Courier APIs.
  */
-const CACHE_NAME = 'reedops-claude-v82';
+const CACHE_NAME = 'reed-ops-prototype-v73';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
+  './vendor/html5-qrcode.min.js',
   './assets/virsa-icon.png',
   './assets/virsa-icon-192.png',
   './assets/virsa-logo.png',

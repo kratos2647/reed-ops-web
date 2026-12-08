@@ -14,18 +14,10 @@
   const SYNC_CFG_KEY = 'virsa_ops_cloud_sync_v1';
   const SETTINGS_TS_KEY = 'virsa_ops_settings_ts_v1';
   const WIPED_AT_KEY = 'virsa_ops_wiped_at_v1';
-  // Hardcoded cloud keys & URLs removed (18-Lock Security Audit: Lock 1).
-  // Configure your own Supabase / Apps Script / Firebase endpoint in Settings.
-  const DEFAULT_SUPABASE_URL = '';
-  const DEFAULT_SUPABASE_KEY = '';
-  const DEFAULT_VIRSA_SHEETS_URL = '';
-
-  function localApiHeaders(extra) {
-    const h = Object.assign({}, extra || {});
-    const tok = App.Security && App.Security.getLocalApiToken ? App.Security.getLocalApiToken() : '';
-    if (tok) h['X-Reed-Token'] = tok;
-    return h;
-  }
+  const DEFAULT_SUPABASE_URL = 'https://fhugtaqdzsbuhhymkctf.supabase.co';
+  const DEFAULT_SUPABASE_KEY = 'sb_publishable_O4fKVTPCWKC0YGKIa1aNhg_V3bvNPqr';
+  const DEFAULT_VIRSA_SHEETS_URL =
+    'https://script.google.com/macros/s/AKfycbxJdx28hpXXkFv6W-mcdwxDYX85u5RU27KOoKV4fG7bQWUO1gEkcXygB-c4hkf0Y_x6/exec';
 
   function supabaseHeaders(key, extra) {
     const k = String(key || '').trim();
@@ -82,8 +74,8 @@
   function getLocalSharedSettings() {
     const apiCfg = App.TrackingAPI ? App.TrackingAPI.loadConfig() : null;
     const secCfg = App.Security ? App.Security.loadConfig() : null;
+    const staffList = App.Security && App.Security.getStaffList ? App.Security.getStaffList() : [];
     const syncCfg = loadConfig();
-    // Never sync plaintext courier API keys, passwords, PIN hashes, or staff hashes to cloud (Lock 1 & 6).
     return {
       updatedAt: getSettingsUpdatedAt(),
       wipedAt: getWipedAt(),
@@ -91,15 +83,23 @@
       apiConfig: apiCfg
         ? {
             traxEnv: apiCfg.traxEnv || 'live',
+            traxApiKey: apiCfg.traxApiKey || '',
+            leopardsApiKey: apiCfg.leopardsApiKey || '',
+            leopardsApiPassword: apiCfg.leopardsApiPassword || '',
+            corsProxyUrl: apiCfg.corsProxyUrl || '',
             autoMarkDeliveredOnSync: Boolean(apiCfg.autoMarkDeliveredOnSync)
           }
         : null,
       securityConfig: secCfg
         ? {
+            pinEnabled: Boolean(secCfg.pinEnabled),
+            pinSalt: secCfg.pinSalt || '',
+            pinHash: secCfg.pinHash || '',
             autoLockMinutes: Number(secCfg.autoLockMinutes) || 0,
-            operatorName: secCfg.operatorName || 'REEDOPS Station'
+            operatorName: secCfg.operatorName || 'VIRSA Station'
           }
-        : null
+        : null,
+      staffAccounts: staffList
     };
   }
 
@@ -191,11 +191,11 @@
 
   function defaultSyncConfig() {
     return {
-      enabled: false,
+      enabled: true,
       provider: 'supabase', // 'supabase' | 'google_sheets' | 'firebase'
-      endpointUrl: '',
-      secretToken: '',
-      sheetsMirrorUrl: '',
+      endpointUrl: DEFAULT_SUPABASE_URL,
+      secretToken: DEFAULT_SUPABASE_KEY,
+      sheetsMirrorUrl: DEFAULT_VIRSA_SHEETS_URL,
       autoSync: true,
       lastCloudSyncAt: null,
       lastDiskSaveAt: null,
@@ -208,7 +208,16 @@
       const raw = global.localStorage.getItem(SYNC_CFG_KEY);
       if (!raw) return defaultSyncConfig();
       const parsed = App.Security ? App.Security.safeJSONParse(raw) : JSON.parse(raw);
-      return Object.assign(defaultSyncConfig(), parsed || {});
+      const merged = Object.assign(defaultSyncConfig(), parsed);
+      // Auto-upgrade empty or legacy old MM-VIRSA sheet URLs to REED Supabase + Sheets Hybrid
+      if (!merged.endpointUrl || merged.endpointUrl.includes('AKfycbxpROCBmg_m892lKf')) {
+        merged.provider = 'supabase';
+        merged.endpointUrl = DEFAULT_SUPABASE_URL;
+        merged.secretToken = DEFAULT_SUPABASE_KEY;
+        merged.sheetsMirrorUrl = DEFAULT_VIRSA_SHEETS_URL;
+        merged.enabled = true;
+      }
+      return merged;
     } catch (_) {
       return defaultSyncConfig();
     }
@@ -227,7 +236,7 @@
     return Boolean(
       global.location &&
         (global.location.hostname === 'localhost' || global.location.hostname === '127.0.0.1') &&
-        (global.location.port === '8787' || global.location.port === '8788')
+        global.location.port === '8787'
     );
   }
 
@@ -262,10 +271,10 @@
       if (statusRank(prev.status) > statusRank(base.status) && base.status === 'Booked / Pickup') {
         base.status = prev.status;
       }
-      // Never allow In Transit, Return In Transit, or Booked/Pickup to overwrite a Cancelled parcel!
+      // Never allow In Transit or Booked/Pickup to overwrite a Cancelled parcel!
       if (
         (prev.status === 'Cancelled' || item.status === 'Cancelled') &&
-        (base.status === 'Booked / Pickup' || base.status === 'In Transit' || base.status === 'Return In Transit')
+        (base.status === 'Booked / Pickup' || base.status === 'In Transit')
       ) {
         base.status = 'Cancelled';
       }
@@ -382,7 +391,7 @@
       return { ok: true, dbPath: 'Web IndexedDB (MM_VIRSA_DB)', initialized: true };
     }
     try {
-      const res = await fetch('/api/db', { method: 'GET', cache: 'no-store', headers: localApiHeaders() });
+      const res = await fetch('/api/db', { method: 'GET', cache: 'no-store' });
       if (!res.ok) return { ok: false };
       const data = await res.json();
       if (data && data.exists && data.state && Array.isArray(data.state.parcels)) {
@@ -430,7 +439,7 @@
     try {
       const res = await fetch('/api/db', {
         method: 'POST',
-        headers: localApiHeaders({ 'Content-Type': 'application/json' }),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       if (res.ok) {
@@ -452,7 +461,7 @@
     if (hasLocalDiskBackend()) {
       const proxyRes = await fetch('/api/proxy', {
         method: 'POST',
-        headers: localApiHeaders({ 'Content-Type': 'application/json' }),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url,
           method,
