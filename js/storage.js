@@ -1055,7 +1055,7 @@
   function addSettlement(input) {
     const s = getState();
     if (!Array.isArray(s.settlements)) s.settlements = [];
-    const grossCod = Math.max(0, Number(input.grossCod) || 0);
+    let grossCod = Math.max(0, Number(input.grossCod) || 0);
     const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
     const taxDeducted = Math.max(0, Number(input.taxDeducted) || 0);
     const rtoOtherDeduction = Math.max(0, Number(input.rtoOtherDeduction) || 0);
@@ -1064,6 +1064,9 @@
       netReceived = Math.max(0, grossCod - (shippingFee + taxDeducted + rtoOtherDeduction));
     }
     netReceived = Math.max(0, netReceived);
+    if (netReceived > grossCod) {
+      grossCod = netReceived + shippingFee + taxDeducted + rtoOtherDeduction;
+    }
     const totalDeduction = Math.max(0, grossCod - netReceived);
     const nowISO = new Date().toISOString();
     const rec = {
@@ -1104,13 +1107,17 @@
         );
       }
       if (idx >= 0) {
-        const grossCod = Math.max(0, Number(input.grossCod) || 0);
+        let grossCod = Math.max(0, Number(input.grossCod) || 0);
         const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
         const taxDeducted = Math.max(0, Number(input.taxDeducted) || 0);
         const rtoOtherDeduction = Math.max(0, Number(input.rtoOtherDeduction) || 0);
         let netReceived = Number(input.netReceived);
         if (isNaN(netReceived) || input.netReceived === '' || input.netReceived === null || input.netReceived === undefined) {
           netReceived = Math.max(0, grossCod - (shippingFee + taxDeducted + rtoOtherDeduction));
+        }
+        netReceived = Math.max(0, netReceived);
+        if (netReceived > grossCod) {
+          grossCod = netReceived + shippingFee + taxDeducted + rtoOtherDeduction;
         }
         const nowISO = new Date().toISOString();
         s.settlements[idx] = Object.assign({}, s.settlements[idx], {

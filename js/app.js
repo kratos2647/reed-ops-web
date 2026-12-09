@@ -844,7 +844,9 @@
 
   function renderSettlementsSection(parcels) {
     if (!$('settlement-tracker-panel') || !App.Storage.getSettlements) return;
-    const settlements = App.Storage.getSettlements();
+    const settlements = (App.Storage.getSettlements() || []).slice().sort((a, b) =>
+      String(b.date || '').localeCompare(String(a.date || ''))
+    );
     const fmt = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString();
 
     let totalDelCod = 0;
