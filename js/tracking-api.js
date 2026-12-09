@@ -775,9 +775,13 @@
     const errors = [];
     const parcelChequeUpdates = [];
     const parcelCodByCn = new Map();
+    const parcelByCn = new Map();
     parcels.forEach((p) => {
       const k = App.Couriers.normalizeTracking(p.trackingNumber);
-      if (k) parcelCodByCn.set(k, Number(p.codAmount) || 0);
+      if (k) {
+        parcelCodByCn.set(k, Number(p.codAmount) || 0);
+        parcelByCn.set(k, p);
+      }
     });
 
     // 1. Leopards Official Settlement Sync:
@@ -872,6 +876,8 @@
           list.forEach((row) => {
             if (!row || typeof row !== 'object') return;
             const rowCn = App.Couriers.normalizeTracking(row.booked_packet_cn || row.cn_number || row.cn || row.tracking_number || '');
+            const pObj = rowCn ? parcelByCn.get(rowCn) : null;
+            const isReturnedParcel = Boolean(pObj && pObj.status !== 'Delivered');
             const chgRow = rowCn ? chgByCn.get(rowCn) : null;
             const st = String(row.status || row.payment_status || row.cheque_status || '').toLowerCase();
             const chqNo = String(
@@ -887,8 +893,6 @@
             const hasChequeIssued = Boolean(chqNo) && chqNo !== '0' && chqNo !== '-';
             if (!hasChequeIssued && !isPaidStatus) return;
 
-            paidParcelsFound++;
-            lcsPaid++;
             const chqDate = String(
               row.invoice_cheque_date ||
               (chgRow && chgRow.invoice_cheque_date) ||
@@ -900,22 +904,28 @@
             ).slice(0, 10);
             const ref = hasChequeIssued ? chqNo : `LCS-${chqDate}`;
             const payBadge = /pending|process/i.test(st) ? 'Processing' : 'Paid';
-            if (rowCn) {
-              parcelChequeUpdates.push({
-                trackingNumber: rowCn,
-                chequeNo: ref,
-                chequeDate: chqDate,
-                paymentStatus: payBadge
-              });
+            if (!isReturnedParcel) {
+              paidParcelsFound++;
+              lcsPaid++;
+              if (rowCn) {
+                parcelChequeUpdates.push({
+                  trackingNumber: rowCn,
+                  chequeNo: ref,
+                  chequeDate: chqDate,
+                  paymentStatus: payBadge
+                });
+              }
             }
             const g = ensureLcsCheque(ref, chqDate);
             if (rowCn && g.seenCns.has(rowCn)) return;
             if (rowCn) g.seenCns.add(rowCn);
 
-            const gross =
-              (chgRow && num(chgRow.booked_packet_collect_amount)) ||
-              num(row.cod_amount || row.collect_amount || row.booked_packet_collect_amount || row.amount) ||
-              (rowCn ? parcelCodByCn.get(rowCn) || 0 : 0);
+            // CRITICAL: Returned parcels on a Leopards invoice only deduct return/shipping fees — NEVER add their uncollected COD to grossCod!
+            const gross = isReturnedParcel
+              ? 0
+              : (chgRow && num(chgRow.booked_packet_collect_amount)) ||
+                num(row.cod_amount || row.collect_amount || row.booked_packet_collect_amount || row.amount) ||
+                (rowCn ? parcelCodByCn.get(rowCn) || 0 : 0);
             const ship = chgRow
               ? num(chgRow.shipment_charges) + num(chgRow.cash_handling_charges) + num(chgRow.fuel_surcharge_amount) + num(chgRow.insurance_charges) + num(chgRow.osa_charges)
               : num(row.delivery_charges || row.shipping_charges || row.service_charges || row.fuel_charges);
@@ -930,8 +940,7 @@
             g.shippingFee += ship;
             g.taxDeducted += tax;
             g.rtoOtherDeduction += rto;
-            g.netReceived += Math.max(0, gross - (ship + tax + rto));
-            g.cnt++;
+            if (!isReturnedParcel) g.cnt++;
           });
         } catch (err) {
           if (errors.length < 3) errors.push(`Leopards: ${err.message || 'API error'}`);
@@ -939,12 +948,10 @@
       }
 
       Object.values(byCheque).forEach((g) => {
-        if (g.grossCod > 0 || g.officialChequeAmount > 0 || g.netReceived > 0) {
-          // Prefer official Leopards bank deposit invoice_cheque_amount when available & consistent with grossCod
-          const finalNet =
-            g.officialChequeAmount > 0 && (g.grossCod === 0 || g.officialChequeAmount <= g.grossCod * 1.05)
-              ? g.officialChequeAmount
-              : g.netReceived;
+        if (g.grossCod > 0 || g.officialChequeAmount > 0) {
+          const computedNet = Math.max(0, g.grossCod - (g.shippingFee + g.taxDeducted + g.rtoOtherDeduction));
+          // Always trust official Leopards bank deposit invoice_cheque_amount from getInvoices when available!
+          const finalNet = g.officialChequeAmount > 0 ? g.officialChequeAmount : computedNet;
           const finalGross = Math.max(g.grossCod, finalNet);
           const extraNote = [g.payStatus, g.bank].filter(Boolean).join(' • ');
           App.Storage.upsertSettlementByRef({

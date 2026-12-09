@@ -638,6 +638,16 @@
 
       const mergedCouriers = mergeCouriers(localState.customCouriers, remoteState ? remoteState.customCouriers : []);
       const mergeSettlements = (loc, rem) => {
+        const locActive = new Set();
+        (Array.isArray(loc) ? loc : []).forEach((x) => {
+          if (!x || !x.id) return;
+          locActive.add(x.id);
+          if (x.refNumber && !/^CSV-/i.test(String(x.refNumber))) {
+            locActive.add('ref:' + String(x.refNumber).trim().toLowerCase());
+          }
+        });
+        // Unblock any locally re-fetched settlement ref from deletedIds so re-fetching after Clear All works!
+        locActive.forEach((k) => delSet.delete(k));
         const map = new Map();
         [...(Array.isArray(rem) ? rem : []), ...(Array.isArray(loc) ? loc : [])].forEach((x) => {
           if (!x || !x.id || delSet.has(x.id)) return;
@@ -649,6 +659,9 @@
         return Array.from(map.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       };
       const mergedSettlements = reason === 'host_wipe' ? [] : mergeSettlements(localState.settlements, remoteState ? remoteState.settlements : []);
+      const cleanDeleted = mergedDeleted.filter((d) => delSet.has(d));
+      mergedDeleted.length = 0;
+      cleanDeleted.forEach((d) => mergedDeleted.push(d));
       const settlementsChanged = JSON.stringify(mergedSettlements) !== JSON.stringify(localState.settlements || []);
       const isStillSample = reason === 'host_wipe' ? false : Boolean(localState.isSampleData && (!remoteState || remoteState.isSampleData));
       const settingsChanged =

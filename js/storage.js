@@ -1085,6 +1085,10 @@
       updatedAt: nowISO
     };
     s.settlements.unshift(rec);
+    if (Array.isArray(s.deletedIds) && rec.refNumber) {
+      const rk = 'ref:' + String(rec.refNumber).trim().toLowerCase();
+      s.deletedIds = s.deletedIds.filter((d) => d !== rec.id && String(d || '').toLowerCase() !== rk);
+    }
     save();
     audit('SETTLEMENT_ADD', `${rec.courier} settlement Rs.${rec.netReceived} (Gross Rs.${rec.grossCod}, Ded Rs.${rec.totalDeduction})`);
     return { ok: true, settlement: rec };
@@ -1132,6 +1136,10 @@
           notes: cleanStr(input.notes || s.settlements[idx].notes, 200),
           updatedAt: nowISO
         });
+        if (Array.isArray(s.deletedIds) && ref) {
+          const rk = 'ref:' + String(ref).trim().toLowerCase();
+          s.deletedIds = s.deletedIds.filter((d) => d !== s.settlements[idx].id && String(d || '').toLowerCase() !== rk);
+        }
         save();
         return { ok: true, updated: true, settlement: s.settlements[idx] };
       }
@@ -1211,7 +1219,7 @@
     updates.forEach((u) => {
       if (!u || !u.trackingNumber) return;
       const p = byCn.get(App.Couriers.normalizeTracking(u.trackingNumber));
-      if (!p) return;
+      if (!p || p.status !== 'Delivered') return;
       const newNo = cleanStr(u.chequeNo || '', 60);
       const newDate = cleanStr(u.chequeDate || '', 20);
       const newStatus = cleanStr(u.paymentStatus || 'Paid', 30);
