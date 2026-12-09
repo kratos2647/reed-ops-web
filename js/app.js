@@ -586,6 +586,7 @@
       }
       if (status === 'delivered' && ev.tier !== 'delivered') return false;
       if (status === 'cheque_paid') {
+        if (p.status !== 'Delivered') return false;
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (!hasChq) return false;
       }
@@ -629,6 +630,7 @@
   }
 
   function chequeChipHTML(p) {
+    if (p.status !== 'Delivered') return '';
     const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
     if (hasChq) {
       const isProc = /process/i.test(String(p.paymentStatus || ''));
@@ -638,10 +640,7 @@
         : 'background:var(--green-bg); color:var(--green-text); border:1px solid var(--green-border);';
       return `<span class="mono" title="${esc((p.paymentStatus || 'Paid') + (p.chequeDate ? ' • ' + p.chequeDate : ''))}" style="display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; ${style}">${esc(label)}</span>`;
     }
-    if (p.status === 'Delivered') {
-      return `<span style="display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa;">Unpaid COD</span>`;
-    }
-    return '';
+    return `<span style="display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa;">Unpaid COD</span>`;
   }
 
   function renderPagination(totalItems) {
@@ -900,36 +899,41 @@
     };
     const traxOwes = calcOwes('Trax');
     const lcsOwes = calcOwes('Leopards');
-    const totalOwes =
-      totalPaidParcelCod > 0
-        ? totalUnpaidParcelCod
-        : Math.max(0, totalDelCod - totalSettledGross);
-    const effectiveSettledGross = Math.max(totalSettledGross, totalPaidParcelCod);
+    const hasParcelTracking = totalPaidParcelCod > 0;
+    const totalOwes = hasParcelTracking
+      ? totalUnpaidParcelCod
+      : Math.max(0, totalDelCod - totalSettledGross);
+    const effectiveSettledGross = hasParcelTracking ? totalPaidParcelCod : Math.min(totalDelCod, totalSettledGross);
     const dedPct = totalSettledGross > 0 ? ((totalDeductions / totalSettledGross) * 100).toFixed(1) : '0.0';
+    const dispShip = Math.round(totalShipping);
+    const dispTax = Math.round(totalTax);
+    const dispTotDed = Math.round(totalDeductions);
+    const dispRto = Math.max(0, dispTotDed - (dispShip + dispTax));
 
     if ($('stl-gross-delivered')) $('stl-gross-delivered').textContent = fmt(totalDelCod);
     if ($('stl-gross-sub')) $('stl-gross-sub').textContent = `${totalDelCount} delivered parcels`;
     if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
     if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
-    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Settled Gross: ${fmt(effectiveSettledGross)}`;
+    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Paid Gross: ${fmt(effectiveSettledGross)}`;
     if ($('stl-net-courier-sub')) {
       $('stl-net-courier-sub').textContent = `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`;
     }
-    if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(totalDeductions);
+    if ($('stl-total-deductions')) $('stl-total-deductions').textContent = fmt(dispTotDed);
     if ($('stl-deduction-breakdown')) {
-      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(totalShipping)} • Tax: ${fmt(totalTax)} • RTO: ${fmt(totalRtoFee)}`;
+      $('stl-deduction-breakdown').textContent = `${dedPct}% cut • Ship: ${fmt(dispShip)} • Tax: ${fmt(dispTax)} • RTO/Other: ${fmt(dispRto)}`;
     }
     if ($('stl-cheque-parcel-summary')) {
       let paidTrax = 0, paidLcs = 0, unpaidTrax = 0, unpaidLcs = 0;
       (parcels || []).forEach((p) => {
+        if (p.status !== 'Delivered') return;
         const isLcs = String(p.courier || '').toLowerCase().includes('leopard');
         const isTrax = String(p.courier || '').toLowerCase().includes('trax');
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (hasChq) {
           if (isTrax) paidTrax++;
           else if (isLcs) paidLcs++;
-        } else if (p.status === 'Delivered') {
+        } else {
           if (isTrax) unpaidTrax++;
           else if (isLcs) unpaidLcs++;
         }
@@ -947,10 +951,10 @@
       const qFilter = ($('pp-filter-search') ? $('pp-filter-search').value : '').trim().toLowerCase();
 
       const filteredPP = (parcels || []).filter((p) => {
+        if (p.status !== 'Delivered') return false;
         const hasChq = Boolean(p.chequeNo) || /paid|process/i.test(String(p.paymentStatus || ''));
         if (stFilter === 'paid' && !hasChq) return false;
-        if (stFilter === 'unpaid' && (p.status !== 'Delivered' || hasChq)) return false;
-        if (stFilter === 'all' && p.status !== 'Delivered' && !hasChq) return false;
+        if (stFilter === 'unpaid' && hasChq) return false;
         if (crFilter !== 'All' && String(p.courier || '').toLowerCase() !== crFilter.toLowerCase()) return false;
         if (qFilter) {
           const hay = `${p.trackingNumber || ''} ${p.orderId || ''} ${p.customerName || ''} ${p.destinationCity || ''} ${p.chequeNo || ''} ${p.courier || ''}`.toLowerCase();
@@ -994,8 +998,8 @@
                   <td>${badge}</td>
                   <td class="mono" style="font-size:11.5px;">${esc(p.chequeNo || '—')}</td>
                   <td class="mono" style="font-size:11.5px; color:var(--text-muted);">${esc(p.chequeDate || p.dispatchDate || '—')}</td>
-                  <td>
-                    <button type="button" class="btn btn-sm" data-toggle-parcel-paid="${esc(p.id)}" data-currently-paid="${hasChq ? '1' : '0'}" style="font-size:11px; padding:3px 8px;">${hasChq ? 'Unmark' : 'Mark Paid'}</button>
+                  <td class="stl-action-cell">
+                    <button type="button" class="btn btn-sm" data-toggle-parcel-paid="${esc(p.id)}" data-currently-paid="${hasChq ? '1' : '0'}" style="font-size:11px; padding:3px 9px; white-space:nowrap;">${hasChq ? 'Unmark' : 'Mark Paid'}</button>
                   </td>
                 </tr>
               `;

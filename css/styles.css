@@ -3524,9 +3524,30 @@ a:focus,
 }
 
 .stl-table-wrap .ledger-table tbody td {
-  padding: 10px 12px;
+  padding: 9px 10px;
   vertical-align: middle;
   border-bottom: 1px solid rgba(28, 25, 23, 0.055);
+}
+
+.stl-payouts-table tbody td:nth-child(3) {
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stl-payouts-table thead th:last-child,
+.stl-payouts-table tbody td:last-child,
+.stl-payouts-table .stl-action-cell {
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 16px;
+  width: 1%;
+}
+
+.stl-payouts-table [data-toggle-parcel-paid] {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stl-table-wrap .ledger-table tbody tr:last-child td {

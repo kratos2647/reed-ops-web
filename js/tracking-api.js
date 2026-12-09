@@ -1008,12 +1008,6 @@
               traxPaid++;
               const invDate = String(payData.invoice_date || payData.payment_date || p.deliveredAt || p.dispatchDate || App.Aging.getTodayISO()).slice(0, 10);
               const ref = rawRef || `TRX-${invDate}`;
-              parcelChequeUpdates.push({
-                trackingNumber: tn,
-                chequeNo: ref,
-                chequeDate: invDate,
-                paymentStatus: 'Paid'
-              });
               if (!byInv[ref]) {
                 byInv[ref] = {
                   courier: 'Trax',
@@ -1042,6 +1036,16 @@
               const storedGross = num(chgData.cod_amount || chgData.amount) || Number(p.codAmount) || 0;
               const gross = Math.max(storedGross, inferredGross);
               const net = rawNet > 0 ? rawNet : Math.max(0, gross - (ship + tax + rto));
+              const upd = {
+                trackingNumber: tn,
+                chequeNo: ref,
+                chequeDate: invDate,
+                paymentStatus: 'Paid'
+              };
+              if (inferredGross > 10 && (Number(p.codAmount) || 0) <= 10) {
+                upd.codAmount = inferredGross;
+              }
+              parcelChequeUpdates.push(upd);
               g.grossCod += gross;
               g.shippingFee += ship;
               g.taxDeducted += tax;

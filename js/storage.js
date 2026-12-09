@@ -261,6 +261,71 @@
           changed = true;
         }
       }
+      // Enforce strict Delivered-only COD cheque rule: strip stray cheque/payment fields from any non-Delivered parcel
+      if (p.status !== 'Delivered' && (p.chequeNo || p.chequeDate || p.paymentStatus)) {
+        delete p.chequeNo;
+        delete p.chequeDate;
+        delete p.paymentStatus;
+        p.updatedAt = nowISO;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function reconcileSettlementRow(rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    const origGross = Number(rec.grossCod) || 0;
+    const origShip = Number(rec.shippingFee) || 0;
+    const origTax = Number(rec.taxDeducted) || 0;
+    const origRto = Number(rec.rtoOtherDeduction) || 0;
+    const origTot = Number(rec.totalDeduction) || 0;
+    const origNet = Number(rec.netReceived) || 0;
+
+    let gross = Math.round(Math.max(0, origGross));
+    let ship = Math.round(Math.max(0, origShip));
+    let tax = Math.round(Math.max(0, origTax));
+    let rto = Math.round(Math.max(0, origRto));
+    const net = Math.round(Math.max(0, origNet));
+    if (net > gross) {
+      gross = net + ship + tax + rto;
+    }
+    const tot = Math.max(0, gross - net);
+    const diff = tot - (ship + tax + rto);
+    if (diff > 0) {
+      rto += diff;
+    } else if (diff < 0) {
+      let rem = -diff;
+      const dRto = Math.min(rto, rem);
+      rto -= dRto;
+      rem -= dRto;
+      const dTax = Math.min(tax, rem);
+      tax -= dTax;
+      rem -= dTax;
+      const dShip = Math.min(ship, rem);
+      ship -= dShip;
+    }
+    const changed =
+      rec.grossCod !== gross ||
+      rec.shippingFee !== ship ||
+      rec.taxDeducted !== tax ||
+      rec.rtoOtherDeduction !== rto ||
+      rec.totalDeduction !== tot ||
+      rec.netReceived !== net;
+    rec.grossCod = gross;
+    rec.shippingFee = ship;
+    rec.taxDeducted = tax;
+    rec.rtoOtherDeduction = rto;
+    rec.totalDeduction = tot;
+    rec.netReceived = net;
+    return changed;
+  }
+
+  function reconcileAllSettlements(list) {
+    if (!Array.isArray(list)) return false;
+    let changed = false;
+    for (let i = 0; i < list.length; i++) {
+      if (reconcileSettlementRow(list[i])) changed = true;
     }
     return changed;
   }
@@ -290,7 +355,9 @@
           settlements: Array.isArray(parsed.settlements) ? parsed.settlements : [],
           parcels: parsed.parcels
         };
-        if (enforceManualReturnRule(state.parcels, state.deletedIds)) {
+        const healedParcels = enforceManualReturnRule(state.parcels, state.deletedIds);
+        const healedSettlements = reconcileAllSettlements(state.settlements);
+        if (healedParcels || healedSettlements) {
           save();
         }
       }
@@ -321,7 +388,10 @@
       healed = enforceManualReturnRule(patch.parcels, s.deletedIds);
       s.parcels = patch.parcels;
     }
-    if (Array.isArray(patch.settlements)) s.settlements = patch.settlements;
+    if (Array.isArray(patch.settlements)) {
+      if (reconcileAllSettlements(patch.settlements)) healed = true;
+      s.settlements = patch.settlements;
+    }
     if (patch.isSampleData !== undefined) s.isSampleData = Boolean(patch.isSampleData);
     save(!healed);
     return s;
@@ -1084,6 +1154,7 @@
       createdAt: nowISO,
       updatedAt: nowISO
     };
+    reconcileSettlementRow(rec);
     s.settlements.unshift(rec);
     if (Array.isArray(s.deletedIds) && rec.refNumber) {
       const rk = 'ref:' + String(rec.refNumber).trim().toLowerCase();
@@ -1136,6 +1207,7 @@
           notes: cleanStr(input.notes || s.settlements[idx].notes, 200),
           updatedAt: nowISO
         });
+        reconcileSettlementRow(s.settlements[idx]);
         if (Array.isArray(s.deletedIds) && ref) {
           const rk = 'ref:' + String(ref).trim().toLowerCase();
           s.deletedIds = s.deletedIds.filter((d) => d !== s.settlements[idx].id && String(d || '').toLowerCase() !== rk);
@@ -1193,6 +1265,16 @@
     const p = s.parcels.find((x) => x.id === parcelId);
     if (!p) return false;
     if (isPaid) {
+      if (p.status !== 'Delivered') {
+        if (p.chequeNo || p.chequeDate || p.paymentStatus) {
+          delete p.paymentStatus;
+          delete p.chequeNo;
+          delete p.chequeDate;
+          p.updatedAt = new Date().toISOString();
+          save();
+        }
+        return false;
+      }
       p.paymentStatus = 'Paid';
       if (chequeNo) p.chequeNo = cleanStr(chequeNo, 60);
       if (!p.chequeDate) p.chequeDate = App.Aging.getTodayISO();
@@ -1219,14 +1301,26 @@
     updates.forEach((u) => {
       if (!u || !u.trackingNumber) return;
       const p = byCn.get(App.Couriers.normalizeTracking(u.trackingNumber));
-      if (!p || p.status !== 'Delivered') return;
+      if (!p) return;
+      if (p.status !== 'Delivered') {
+        if (p.chequeNo || p.chequeDate || p.paymentStatus) {
+          delete p.chequeNo;
+          delete p.chequeDate;
+          delete p.paymentStatus;
+          p.updatedAt = nowISO;
+          updated++;
+        }
+        return;
+      }
       const newNo = cleanStr(u.chequeNo || '', 60);
       const newDate = cleanStr(u.chequeDate || '', 20);
       const newStatus = cleanStr(u.paymentStatus || 'Paid', 30);
-      if (p.chequeNo !== newNo || p.paymentStatus !== newStatus || (newDate && p.chequeDate !== newDate)) {
+      const inferredCod = Number(u.codAmount) > 10 && (Number(p.codAmount) || 0) <= 10 ? Math.round(Number(u.codAmount)) : 0;
+      if (p.chequeNo !== newNo || p.paymentStatus !== newStatus || (newDate && p.chequeDate !== newDate) || inferredCod > 0) {
         if (newNo) p.chequeNo = newNo;
         if (newDate) p.chequeDate = newDate;
         p.paymentStatus = newStatus;
+        if (inferredCod > 0) p.codAmount = inferredCod;
         p.updatedAt = nowISO;
         updated++;
       }
