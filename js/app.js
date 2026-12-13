@@ -482,7 +482,7 @@
     bBot.textContent = sum.totalActionNeeded;
     bBot.classList.toggle('hidden', sum.totalActionNeeded === 0);
 
-    const bellCnt = sum.todayAlertsCount > 0 ? sum.todayAlertsCount : sum.totalActionNeeded;
+    const bellCnt = sum.totalActionNeeded;
     const bellEl = $('bell-badge');
     bellEl.textContent = bellCnt;
     bellEl.classList.toggle('hidden', bellCnt === 0);
@@ -915,7 +915,12 @@
     if ($('stl-courier-owes')) $('stl-courier-owes').textContent = fmt(totalOwes);
     if ($('stl-owes-breakdown')) $('stl-owes-breakdown').textContent = `Trax: ${fmt(traxOwes)} • Leopards: ${fmt(lcsOwes)}`;
     if ($('stl-net-received')) $('stl-net-received').textContent = fmt(totalNetReceived);
-    if ($('stl-settled-gross-sub')) $('stl-settled-gross-sub').textContent = `Paid Gross: ${fmt(effectiveSettledGross)}`;
+    const chequeAdj = Math.round(totalSettledGross - effectiveSettledGross);
+    if ($('stl-settled-gross-sub')) {
+      $('stl-settled-gross-sub').textContent = Math.abs(chequeAdj) >= 1
+        ? `Paid Gross: ${fmt(effectiveSettledGross)} (${chequeAdj > 0 ? '+' : '-'}${fmt(Math.abs(chequeAdj))} prior chq)`
+        : `Paid Gross: ${fmt(effectiveSettledGross)}`;
+    }
     if ($('stl-net-courier-sub')) {
       $('stl-net-courier-sub').textContent = `Trax: ${fmt(netReceivedByCourier.Trax || 0)} • Leopards: ${fmt(netReceivedByCourier.Leopards || 0)}`;
     }
